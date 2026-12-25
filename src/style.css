@@ -76,9 +76,9 @@ button.primary:hover { filter: brightness(1.08); }
 .brand em { color: var(--accent); font-weight: 600; font-style: normal; }
 .brand small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 4px; }
 .brand small:not(:empty)::before { content: '· '; }
-.search { position: relative; }
+.search { position: relative; flex: 0 1 280px; min-width: 120px; }
 #search {
-  width: 280px; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line);
+  width: 100%; box-sizing: border-box; padding: 8px 12px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--glass); color: var(--text); font: inherit; outline: none; backdrop-filter: blur(8px);
 }
 #search:focus { border-color: rgba(255, 209, 102, 0.6); }
@@ -86,7 +86,15 @@ button.primary:hover { filter: brightness(1.08); }
   position: absolute; top: 40px; left: 0; width: 340px; margin: 0; padding: 4px; list-style: none;
   background: var(--glass-strong); border: 1px solid var(--line); border-radius: var(--radius); backdrop-filter: blur(10px);
 }
-#results li { padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+#results { max-height: min(420px, 60vh); overflow: auto; }
+#results li { padding: 7px 12px; border-radius: 8px; cursor: pointer; }
+#results li .hint { display: block; color: var(--muted); font-size: 12px; }
+#tabs {
+  --tabs-back: var(--glass); --tabs-line: var(--line); --tabs-text: var(--text); --tabs-hover: var(--chip-hover); --tabs-on: var(--accent);
+  flex: none; backdrop-filter: blur(8px);
+}
+#tabs[hidden] { display: none; }
+@media (max-width: 1100px) { .brand small, .brand em { display: none; } }
 #results li.active, #results li:hover { background: var(--chip-hover); }
 
 /* --- detail panel ----------------------------------------------------------- */
@@ -245,6 +253,7 @@ body.panel-open .lil-gui.lil-root.autoPlace { right: 392px; }
   #timebar .cursor span { display: none; }
   #year { min-width: 0; width: 0; }
   .brand small { display: none; }
+  #tabs .label { display: none; }
   .brand em { display: none; }
   #panel { width: auto; left: 16px; top: auto; bottom: 86px; max-height: 55vh; }
   body.panel-open .lil-gui.lil-root.autoPlace { right: 16px; }

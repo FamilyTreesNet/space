@@ -29,6 +29,34 @@ export function searchPersons(tree: Tree, query: string, limit = 12): string[] {
   return hits.slice(0, limit).map((h) => h[1]);
 }
 
+const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** The second line of a result: life years, else the nearest family, so people of the same name can be told apart. */
+export function hint(tree: Tree, id: string): string {
+  const p = tree.persons.get(id);
+  if (!p) return '';
+  const year = (tags: string[]) => {
+    const d = p.events.find((e) => tags.includes(e.tag) && e.date?.year)?.date;
+    const mark = d && ({abt: 'c. ', est: 'c. ', cal: 'c. ', bef: 'before ', aft: 'after '} as Record<string, string>)[d.qualifier];
+    return d ? `${mark ?? ''}${d.year}` : '';
+  };
+  const b = year(['BIRT', 'CHR']);
+  const d = year(['DEAT', 'BURI']);
+  if (b && d) return `${b} – ${d}`;
+  if (b) return `b. ${b}`;
+  if (d) return `d. ${d}`;
+  const names = (ids: (string | undefined)[]) =>
+    ids.filter((x): x is string => !!x && tree.persons.has(x)).map((x) => tree.persons.get(x)!.name).join(' and ');
+  const families = (ids: string[]) => ids.map((f) => tree.families.get(f)).filter((f) => !!f);
+  const parents = families(p.famc.map((c) => c.fam)).flatMap((f) => [f.husb, f.wife]);
+  if (names(parents)) return `child of ${names(parents)}`;
+  const own = families(p.fams);
+  const partners = own.flatMap((f) => [f.husb, f.wife]).filter((x) => x !== id);
+  if (names(partners)) return `married ${names(partners)}`;
+  const children = own.flatMap((f) => f.children).slice(0, 2);
+  return names(children) ? `parent of ${names(children)}` : 'no dates recorded';
+}
+
 export function installSearch(input: HTMLInputElement, list: HTMLElement, tree: () => Tree, pick: (id: string) => void) {
   let results: string[] = [];
   let active = 0;
@@ -37,10 +65,7 @@ export function installSearch(input: HTMLInputElement, list: HTMLElement, tree: 
     list.innerHTML = results
       .map((id, i) => {
         const p = t.persons.get(id);
-        const b = p?.events.find((e) => (e.tag === 'BIRT' || e.tag === 'CHR') && e.date)?.date?.year;
-        const d = p?.events.find((e) => (e.tag === 'DEAT' || e.tag === 'BURI') && e.date)?.date?.year;
-        const life = b || d ? `${b ?? '?'}–${d ?? ''}` : '';
-        return `<li class="${i === active ? 'active' : ''}" data-id="${id}">${p?.name ?? id} <span class="muted">${life}</span></li>`;
+        return `<li class="${i === active ? 'active' : ''}" data-id="${escape(id)}">${escape(p?.name ?? id)}<span class="hint">${escape(hint(t, id))}</span></li>`;
       })
       .join('');
     list.hidden = !results.length;
@@ -54,7 +79,7 @@ export function installSearch(input: HTMLInputElement, list: HTMLElement, tree: 
     input.blur();
   };
   input.addEventListener('input', () => {
-    results = searchPersons(tree(), input.value);
+    results = searchPersons(tree(), input.value, 30);
     active = 0;
     render();
   });
@@ -69,6 +94,7 @@ export function installSearch(input: HTMLInputElement, list: HTMLElement, tree: 
     } else return;
     e.preventDefault();
     render();
+    list.querySelector('li.active')?.scrollIntoView({block: 'nearest'});
   });
   list.addEventListener('mousedown', (e) => {
     const li = (e.target as HTMLElement).closest('li') as HTMLElement | null;

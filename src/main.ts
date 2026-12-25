@@ -21,6 +21,7 @@ import {clearLegend, renderLegend} from './ui/legend';
 import {Panel} from './ui/panel';
 import {installOpen, toast} from './ui/open';
 import {installSearch} from './ui/search';
+import {installTabs} from './ui/tabs';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -97,6 +98,24 @@ async function fromUrl(gedPath: string, params: URLSearchParams): Promise<Source
   };
 }
 
+/** What the family tree's tabs open: the tree's file of the same name, and the person chosen here. */
+const linked = {file: null as string | null, person: null as string | null};
+let tabs: {refresh(): void} | null = null;
+function link(file: string | null, person: string | null) {
+  linked.file = file;
+  linked.person = person;
+  tabs?.refresh();
+}
+function treeLink(view: string): string | null {
+  if (view === 'space') return location.href;
+  const p = new URLSearchParams();
+  if (linked.file) p.set('file', linked.file);
+  if (linked.file && linked.person) p.set('person', linked.person);
+  if (view !== 'centered') p.set('view', view);
+  return `/tree/?${p}`;
+}
+const treeFile = (src: Source) => (src.fromUrl ? /^url:\/heijns\/gedcom\/([^/]+)\.ged$/i.exec(src.key)?.[1] ?? null : null);
+
 async function fromFile(file: File): Promise<Source | undefined> {
   const {text, warning} = decodeGedcom(await file.arrayBuffer());
   // Media paths resolve as if the file sat in data/ on this server: a file
@@ -122,6 +141,7 @@ function createApp(src: Source): App {
   let root = pickRoot(tree, src.root);
 
   let ctx = makeContext(tree, root, source.key);
+  link(treeFile(src), src.fromUrl && tree.persons.has(params.get('person') ?? '') ? params.get('person') : root);
   const s: Settings = loadState();
   let data: GraphData;
   const sound = new Soundscape(s);
@@ -141,6 +161,7 @@ function createApp(src: Source): App {
   view.setSource(source.key);
 
   function selectPerson(id: string) {
+    link(linked.file, id);
     const n = view.findPerson(id);
     if (n) select(n, true);
     else {
@@ -178,6 +199,7 @@ function createApp(src: Source): App {
   function select(n: GNode | null, fly: boolean) {
     selectedId = n?.id ?? null;
     chosen = n?.label ?? null;
+    if (n?.kind === 'person') link(linked.file, n.ref);
     view.select(n);
     panel.show(n);
     document.body.classList.toggle('panel-open', !!n);
@@ -469,6 +491,7 @@ function createApp(src: Source): App {
       tree = next.tree;
       source = next;
       root = pickRoot(tree, next.root);
+      link(treeFile(next), root);
       view.forget();
       view.setSource(source.key);
       ctx = makeContext(tree, root, source.key);
@@ -485,6 +508,10 @@ function createApp(src: Source): App {
 
 async function main() {
   translateDocument();
+  installTabs($('#tabs'), treeLink).then((made) => {
+    tabs = made;
+    tabs?.refresh();
+  });
   const loading = $('#loading');
   let app: App | undefined;
   const show = (src: Source) => {
