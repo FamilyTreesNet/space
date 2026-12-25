@@ -1,7 +1,11 @@
+import {existsSync, readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
-import {parseDate} from '../src/gedcom/date';
+import {Qualifier, parseDate} from '../src/gedcom/date';
 import {setLang} from '../src/i18n';
-import {DEMO} from './fixture';
+import {DEMO, REPO} from './fixture';
+
+// The family site keeps one list of sample dates that each of its readers is tested against.
+const SAMPLES = REPO + '../tree/sample-dates.json';
 
 afterEach(() => setLang('de'));
 
@@ -21,6 +25,32 @@ describe('parseDate', () => {
     ['1700/01', 1700, 'exact', '1700', '1700'],
     ['14.03.1989', 1989, 'exact', '14. März 1989', '14 March 1989'],
     ['03.1961', 1961, 'exact', 'März 1961', 'March 1961'],
+    ['Feb 23, 1946', 1946, 'exact', '23. Februar 1946', '23 February 1946'],
+    ['Jan 5, 1942', 1942, 'exact', '5. Januar 1942', '5 January 1942'],
+    ['April 21, 1941', 1941, 'exact', '21. April 1941', '21 April 1941'],
+    ['Nov. 1, 1977', 1977, 'exact', '1. November 1977', '1 November 1977'],
+    ['Nov 10, 1914', 1914, 'exact', '10. November 1914', '10 November 1914'],
+    ['Sept. 12 1960', 1960, 'exact', '12. September 1960', '12 September 1960'],
+    ['Feb. 22,1999', 1999, 'exact', '22. Februar 1999', '22 February 1999'],
+    ['23 May 1946', 1946, 'exact', '23. Mai 1946', '23 May 1946'],
+    ['3 July 1900', 1900, 'exact', '3. Juli 1900', '3 July 1900'],
+    ['5 Feb. 1880', 1880, 'exact', '5. Februar 1880', '5 February 1880'],
+    ['October 1932', 1932, 'exact', 'Oktober 1932', 'October 1932'],
+    ['25 Mei 1865', 1865, 'exact', '25. Mai 1865', '25 May 1865'],
+    ['ABT Feb 23, 1946', 1946, 'abt', 'um 23. Februar 1946', 'about 23 February 1946'],
+    ['Abt 1750', 1750, 'abt', 'um 1750', 'about 1750'],
+    ['AFT 12 May 1800', 1800, 'aft', 'nach 12. Mai 1800', 'after 12 May 1800'],
+    ['BET Jan 5, 1940 AND Feb 23, 1946', 1943, 'bet', 'zwischen 5. Januar 1940 und 23. Februar 1946', 'between 5 January 1940 and 23 February 1946'],
+    ['1900 (approx)', 1900, 'abt', 'um 1900', 'about 1900'],
+    ['April 1995 (?)', 1995, 'abt', 'um April 1995', 'about April 1995'],
+    ['Apr 1, 1990 (or 1991)', 1990, 'exact', '1. April 1990', '1 April 1990'],
+    ['abt 1652/53 (1646 or 1656)', 1652, 'abt', 'um 1652', 'about 1652'],
+    ['after 1853', 1853, 'aft', 'nach 1853', 'after 1853'],
+    ['About 1900', 1900, 'abt', 'um 1900', 'about 1900'],
+    ['8 Feb 1853  [1 Oct 1853]', 1853, 'exact', '8. Februar 1853', '8 February 1853'],
+    ['13 Mar 1885 (or 13 Aug 1887?)', 1885, 'abt', 'um 13. März 1885', 'about 13 March 1885'],
+    ['1883-1886', 1885, 'bet', 'zwischen 1883 und 1886', 'between 1883 and 1886'],
+    ['1646 or 1656', 1651, 'bet', 'zwischen 1646 und 1656', 'between 1646 and 1656'],
   ])('%s', (raw, year, qualifier, de, en) => {
     setLang('de');
     const d = parseDate(raw);
@@ -36,6 +66,18 @@ describe('parseDate', () => {
     expect(parseDate('sometime')).toBeUndefined();
     expect(parseDate('32 JAN 1900')).toBeUndefined();
     expect(parseDate('14.13.1989')).toBeUndefined();
+    expect(parseDate('January 1')).toBeUndefined();
+    expect(parseDate('23 Sep')).toBeUndefined();
+    expect(parseDate('Feb 32, 1946')).toBeUndefined();
+    expect(parseDate('Fe 23, 1946')).toBeUndefined();
+    expect(parseDate('sometime in 1946')).toBeUndefined();
+    expect(parseDate('ABT sometime')).toBeUndefined();
+    expect(parseDate('1946-sometime')).toBeUndefined();
+  });
+
+  it('reads the day, month and year of hand-typed dates', () => {
+    expect(parseDate('Feb 23, 1946')?.start).toEqual({year: 1946, month: 2, day: 23});
+    expect(parseDate('23 FEB 1946')?.sort).toBe(parseDate('Feb 23, 1946')?.sort);
   });
 
   it('reads every DATE in the demo', () => {
@@ -44,5 +86,37 @@ describe('parseDate', () => {
       .filter((v): v is string => !!v)
       .filter((v) => !parseDate(v));
     expect(unread).toEqual([]);
+  });
+
+  const KIND: Record<Qualifier, string | undefined> = {
+    exact: undefined,
+    abt: 'about',
+    est: 'about',
+    cal: 'about',
+    bef: 'before',
+    aft: 'after',
+    to: 'before',
+    bet: 'between',
+    fromto: 'between',
+    from: 'from',
+  };
+  it.skipIf(!existsSync(SAMPLES))('reads the family site\'s sample dates', () => {
+    const samples = JSON.parse(readFileSync(SAMPLES, 'utf8'));
+    for (const s of samples) {
+      const d = parseDate(s.date);
+      if (s.year === null) {
+        expect(d, s.date).toBeUndefined();
+        continue;
+      }
+      const {year, month, day} = d?.start ?? {};
+      expect({date: s.date, year, month, day, qualifier: d && KIND[d.qualifier], to: d?.end}).toEqual({
+        date: s.date,
+        year: s.year,
+        month: s.month,
+        day: s.day,
+        qualifier: s.qualifier,
+        to: s.to,
+      });
+    }
   });
 });
