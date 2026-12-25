@@ -1,8 +1,8 @@
 /**
- * The detail panel. Compact by default — portrait, name, the life in one or
- * two lines, and the nearest family as chips — with everything else (all
- * events, their citations and QUAY, notes, media, research state) behind
- * "show more".
+ * The detail panel: portrait, name, the life in one or two lines, and the
+ * nearest family as chips, then everything else (all events, their citations
+ * and QUAY, notes, media, research state). The arrow in its lower right corner
+ * folds that rest away, and the panel shrinks to fit.
  */
 
 import {EVIDENCE_COLORS, QUAY_COLORS, evidenceLabel} from '../colors';
@@ -26,7 +26,8 @@ export function placeText(place: string): string {
 }
 
 export class Panel {
-  private expanded = false;
+  private expanded = true;
+  private hasMore = false;
   private current: GNode | null = null;
 
   constructor(private el: HTMLElement, private ctx: Context, private actions: PanelActions) {
@@ -65,13 +66,21 @@ export class Panel {
       return;
     }
     let html = '';
+    this.hasMore = false;
     if (n.kind === 'person') html = this.person(n.ref);
     else if (n.kind === 'event' && n.owner) {
       html = this.ctx.tree.persons.has(n.owner) ? this.person(n.owner, n.ref) : this.family(n.owner, n.ref);
     } else if (n.kind === 'union') html = this.family(n.ref);
     else if (n.kind === 'place') html = this.place(n.ref);
     else if (n.kind === 'source') html = this.source(n.ref);
-    this.el.innerHTML = `<button class="close" data-action="close" title="${t('panel.close')}">×</button>${html}`;
+    const more = this.expanded ? t('panel.less') : t('panel.more');
+    this.el.classList.toggle('compact', !this.expanded);
+    this.el.classList.toggle('has-more', this.hasMore);
+    this.el.innerHTML = `<button class="close" data-action="close" title="${t('panel.close')}">×</button><div class="scroll">${html}</div>${
+      this.hasMore
+        ? `<button class="more" data-action="more" title="${more}" aria-label="${more}" aria-expanded="${this.expanded}"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4h8L6 9z"/></svg></button>`
+        : ''
+    }`;
     this.el.querySelector('.ev.focus')?.scrollIntoView({block: 'center'});
   }
 
@@ -185,8 +194,8 @@ export class Panel {
       ${flags.join('')}
       ${this.chips(t('panel.parents'), parentsOf(tree, id))}
       ${this.chips(t('panel.spouses'), partnersOf(tree, id), marriages)}
-      ${this.chips(t('panel.children'), childrenOf(tree, id))}
-      <button class="more" data-action="more">${this.expanded ? t('panel.less') : t('panel.more')}</button>`;
+      ${this.chips(t('panel.children'), childrenOf(tree, id))}`;
+    this.hasMore = true;
 
     if (this.expanded || focusEvent) {
       const famEvents = p.fams.flatMap((f) => tree.families.get(f)?.events ?? []);
@@ -250,6 +259,7 @@ export class Panel {
     }
     rows.sort((a, b) => (a.ev.date?.sort ?? 9999) - (b.ev.date?.sort ?? 9999));
     const shown = this.expanded ? rows : rows.slice(0, 12);
+    this.hasMore = rows.length > 12;
     return `
       <div class="kind">${t('panel.place')}</div>
       <h2>${esc(key)}</h2>
@@ -257,8 +267,7 @@ export class Panel {
       <div class="muted">${t('panel.placeEvents', {n: rows.length})}</div>
       <ul class="list">${shown
         .map((r) => `<li>${this.chip(r.who)} <span class="muted">${esc(this.eventTitle(r.ev))}${r.ev.date ? ' ' + esc(r.ev.date.display) : ''}</span></li>`)
-        .join('')}</ul>
-      ${rows.length > 12 ? `<button class="more" data-action="more">${this.expanded ? t('panel.less') : t('panel.all', {n: rows.length})}</button>` : ''}`;
+        .join('')}</ul>`;
   }
 
   private source(id: string): string {
@@ -273,6 +282,7 @@ export class Panel {
       for (const e of f.events) for (const c of e.citations) if (c.sourceId === id && f.husb) rows.push({who: f.husb, ev: e, page: c.page, quay: c.quay});
     }
     const shown = this.expanded ? rows : rows.slice(0, 10);
+    this.hasMore = true;
     return `
       <div class="kind">${t('panel.source')}</div>
       <h2>${esc(src.title)}</h2>
@@ -282,7 +292,6 @@ export class Panel {
       <ul class="list">${shown
         .map((r) => `<li>${this.chip(r.who)} <span class="muted">${esc(this.eventTitle(r.ev))}${r.ev.date ? ' ' + esc(r.ev.date.display) : ''}${r.quay !== undefined ? ` · QUAY ${r.quay}` : ''}</span>${this.expanded && r.page ? `<div class="page">${esc(r.page)}</div>` : ''}</li>`)
         .join('')}</ul>
-      <button class="more" data-action="more">${this.expanded ? t('panel.less') : t('panel.more')}</button>
       <div class="muted mono">${esc(id)}</div>`;
   }
 }

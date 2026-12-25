@@ -36,6 +36,28 @@ export interface ViewCallbacks {
   onHover(node: GNode | null): void;
   /** The camera moved: its direction from the target, and its distance. */
   onCamera?(dir: THREE.Vector3, distance: number): void;
+  /** A fly-through started or ended. */
+  onFlight?(on: boolean): void;
+}
+
+/** A fly-through in progress, kept while paused so it can carry on. */
+interface Route {
+  data: GraphData;
+  axis: THREE.Vector3;
+  center: THREE.Vector3;
+  out: THREE.Vector3;
+  side: THREE.Vector3;
+  turn: number;
+  ends: [number, number];
+  span: number;
+  leg: number;
+  turning: boolean;
+  /** Where this leg's straight run starts on the time axis. */
+  from: number;
+  /** Along the straight run, or the angle round the turn. */
+  done: number;
+  /** Share of a turn's time spent by each step of its angle, summed: spreads the spin evenly. */
+  twist: number[];
 }
 
 const geometries = {
@@ -94,6 +116,9 @@ export class View {
     const controls = g.controls() as OrbitControls;
     controls.screenSpacePanning = true;
     controls.zoomSpeed = 1.4;
+    controls.addEventListener('start', () => {
+      if (this.flying) this.flyThrough(false);
+    });
     controls.addEventListener('change', () => {
       this.scheduleCameraSave();
       if (this.cb.onCamera) {
@@ -798,6 +823,200 @@ export class View {
       },
       {capture: true, passive: false},
     );
+  }
+
+  // --- fly-through ------------------------------------------------------------------
+
+  private flight = 0;
+  private route: Route | null = null;
+
+  get flying(): boolean {
+    return this.flight !== 0;
+  }
+
+  /** Lay out a fly-through: along the time axis, turning round at both ends. */
+  private planRoute(): Route | null {
+    const ps = this.data.nodes.filter((n) => n.kind === 'person' && !this.undatedIds.has(n.id));
+    if (!ps.length) return null;
+    const axis = this.axisVector();
+    const pos = (n: GNode) => new THREE.Vector3(n.x ?? 0, n.y ?? 0, n.z ?? 0);
+    const coords = ps.map((n) => pos(n).dot(axis));
+    const lo = Math.min(...coords);
+    const hi = Math.max(...coords);
+    const ends: [number, number] = this.dir > 0 ? [lo, hi] : [hi, lo];
+    const lateral = (v: THREE.Vector3) => v.clone().sub(axis.clone().multiplyScalar(v.dot(axis)));
+    const center = ps.reduce((sum, n) => sum.add(lateral(pos(n))), new THREE.Vector3()).divideScalar(ps.length);
+    const reach = ps.map((n) => lateral(pos(n)).distanceTo(center)).sort((a, b) => a - b)[Math.floor(ps.length / 2)];
+    const controls = this.graph.controls() as OrbitControls;
+    const out = lateral(this.graph.camera().position.clone().sub(controls.target));
+    if (out.lengthSq() < 1e-6) out.set(1, 0, 0);
+    out.normalize();
+    // The camera looks this far ahead, and turns on a circle this wide at each end.
+    const turn = Math.max(80, reach * 1.2);
+    // The first pass starts just short of where the people crowd in, close
+    // enough that they almost fill the view.
+    const s0 = Math.sign(ends[1] - ends[0]) || 1;
+    const inTime = [...coords].sort((a, b) => s0 * (a - b));
+    const crowd = inTime[Math.floor(inTime.length * 0.1)];
+    // How fast the turn goes at each angle, relative to its middle (see flyThrough).
+    const edge = Math.min(1, (0.4 * Math.max(1, hi - lo)) / 24 / turn / (Math.PI / 12));
+    const twist = [0];
+    for (let i = 1; i <= 64; i++) twist.push(twist[i - 1] + 1 / (edge + (1 - edge) * Math.sin(((i - 0.5) / 64) * Math.PI)));
+    const total = twist[64];
+    for (let i = 0; i <= 64; i++) twist[i] /= total;
+    return {
+      data: this.data,
+      axis,
+      center,
+      out,
+      // Just off the middle line, so the people's lines meet at the middle of the
+      // screen without looking exactly along the camera's up direction.
+      side: out.clone().multiplyScalar(Math.max(0.5, turn * 0.01)),
+      turn,
+      ends,
+      span: Math.max(1, hi - lo),
+      leg: 0,
+      turning: false,
+      from: crowd - s0 * turn * 0.3,
+      done: 0,
+      twist,
+    };
+  }
+
+  /** Where the camera is, and looks, at this point of the route. */
+  private routePose(r: Route): {pos: THREE.Vector3; target: THREE.Vector3} {
+    const to = r.ends[(r.leg + 1) % 2];
+    const s = Math.sign(to - r.ends[r.leg % 2]) || 1;
+    if (!r.turning) {
+      const a = r.from + s * r.done;
+      return {
+        pos: r.center.clone().add(r.side).addScaledVector(r.axis, a),
+        target: r.center.clone().addScaledVector(r.axis, a + s * r.turn),
+      };
+    }
+    // Half a circle round the last people, looking at them all the way, while
+    // that circle turns half round the time axis, evenly over the turn's time.
+    const at = Math.min(64, Math.max(0, (r.done / Math.PI) * 64));
+    const i = Math.min(63, Math.floor(at));
+    const x = r.twist[i] + (r.twist[i + 1] - r.twist[i]) * (at - i);
+    const spin = Math.PI * x * x * (3 - 2 * x);
+    const target = r.center.clone().addScaledVector(r.axis, to);
+    const pos = target
+      .clone()
+      .add(r.side.clone().applyAxisAngle(r.axis, spin))
+      .addScaledVector(r.axis, -s * r.turn * Math.cos(r.done))
+      .addScaledVector(r.out.clone().applyAxisAngle(r.axis, spin), r.turn * Math.sin(r.done));
+    return {pos, target};
+  }
+
+  /**
+   * Fly through the tree along the time axis with the time rings hidden: oldest
+   * years first, then round the newest people and back again. Stopping pauses
+   * it; flying again carries on from there.
+   */
+  flyThrough(on: boolean) {
+    const was = this.flying;
+    cancelAnimationFrame(this.flight);
+    this.flight = 0;
+    this.grid.visible = true;
+    const r = on ? (this.route && this.route.data === this.data ? this.route : this.planRoute()) : null;
+    this.route = r ?? (on ? null : this.route);
+    if (!r) {
+      if (was) this.cb.onFlight?.(false);
+      return;
+    }
+    const controls = this.graph.controls() as OrbitControls;
+    const camera = this.graph.camera();
+    const smooth = (x: number) => x * x * (3 - 2 * x);
+    const clamp = (x: number) => Math.min(1, Math.max(0, x));
+
+    // Back onto the route first, if the camera has been moved off it.
+    const start = this.routePose(r);
+    const enter = {pos: camera.position.clone(), target: controls.target.clone()};
+    const away = enter.pos.distanceTo(start.pos) + enter.target.distanceTo(start.target);
+    const enterMs = away > 1 ? 2000 : 0;
+    const began = performance.now();
+    let last = began;
+    // The glide curves onto the route and arrives moving along it, about as fast
+    // as it swung in; that speed then fades into the cruise over the next seconds.
+    const seconds = enterMs / 1000;
+    const top0 = (r.span * Math.max(0.2, this.s.motionSpeed)) / 24;
+    const heading = r.axis.clone().multiplyScalar(Math.sign(r.ends[(r.leg + 1) % 2] - r.ends[r.leg % 2]) || 1);
+    const reach = enter.pos.distanceTo(start.pos);
+    const curve = new THREE.CubicBezierCurve3(
+      enter.pos,
+      enter.pos.clone().lerp(start.pos, 0.33),
+      start.pos.clone().addScaledVector(heading, -reach * 0.4),
+      start.pos,
+    );
+    const curveLength = Math.max(0.001, curve.getLength());
+    let carry = enterMs && !r.turning ? Math.min(top0 * 4, Math.max(top0, (reach / Math.max(0.001, seconds)) * 0.6)) : 0;
+    const lean = Math.min(2.5, (carry * seconds) / curveLength);
+    carry = (lean * curveLength) / Math.max(0.001, seconds);
+    const look = {from: enter.target.clone().sub(enter.pos), to: start.target.clone().sub(start.pos)};
+    let arriving = carry > 0;
+
+    this.grid.visible = false;
+    const step = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const since = now - began;
+      if (since < enterMs) {
+        const u = since / enterMs;
+        if (r.turning) {
+          const e = smooth(u);
+          camera.position.lerpVectors(enter.pos, start.pos, e);
+          controls.target.lerpVectors(enter.target, start.target, e);
+        } else {
+          const along = (lean - 2) * u ** 3 + (3 - lean) * u ** 2;
+          camera.position.copy(curve.getPointAt(clamp(along)));
+          controls.target.copy(camera.position).add(look.from.clone().lerp(look.to, smooth(u)));
+        }
+        this.flight = requestAnimationFrame(step);
+        return;
+      }
+      // Full speed crosses the years in under half a minute and eases to under
+      // half that near each end. The turn leaves and joins the straight runs at
+      // that slower speed and swings faster through its middle, so it never stops.
+      const pace = Math.max(0.2, this.s.motionSpeed);
+      const top = (r.span * pace) / 24;
+      const slow = top * 0.4;
+      const warm = enterMs ? 1 : smooth(clamp(since / 1500));
+      const to = r.ends[(r.leg + 1) % 2];
+      const s = Math.sign(to - r.ends[r.leg % 2]) || 1;
+      if (!r.turning) {
+        const length = Math.max(0, s * (to - s * r.turn - r.from));
+        const ramp = Math.max(1, Math.min(length / 2, r.span * 0.3));
+        const ease = smooth(clamp(Math.min(arriving ? ramp : r.done, length - r.done) / ramp));
+        const ending = smooth(clamp((length - r.done) / ramp));
+        r.done += Math.max((slow + (top - slow) * ease) * warm, carry * ending) * dt;
+        carry *= Math.exp(-dt / 3);
+        if (r.done >= length) {
+          r.turning = true;
+          r.done = 0;
+          carry = 0;
+          arriving = false;
+        }
+      } else {
+        const edge = slow / r.turn;
+        const middle = Math.max(edge, (Math.PI * pace) / 12);
+        r.done += (edge + (middle - edge) * Math.sin(r.done)) * warm * dt;
+        if (r.done >= Math.PI) {
+          r.out.negate();
+          r.side.negate();
+          r.from = to + s * r.turn;
+          r.leg += 1;
+          r.turning = false;
+          r.done = 0;
+        }
+      }
+      const pose = this.routePose(r);
+      camera.position.copy(pose.pos);
+      controls.target.copy(pose.target);
+      this.flight = requestAnimationFrame(step);
+    };
+    this.flight = requestAnimationFrame(step);
+    if (!was) this.cb.onFlight?.(true);
   }
 
   // --- motion (the play button) ------------------------------------------------------

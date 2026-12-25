@@ -125,11 +125,18 @@ function createApp(src: Source): App {
   const s: Settings = loadState();
   let data: GraphData;
   const sound = new Soundscape(s);
+  /** People are drawn as lifelines while flying through; what is saved is their usual shape. */
+  let shapeBeforeFlight: Settings['personShape'] | null = null;
+  const save = () => saveState(shapeBeforeFlight ? {...s, personShape: shapeBeforeFlight} : s);
 
   const view = new View($('#scene'), ctx, s, {
     onSelect: (n) => select(n, false),
     onHover: () => {},
     onCamera: (dir, distance) => sound.camera({dir, distance}),
+    onFlight: (on) => {
+      flightShape(on);
+      showFly();
+    },
   });
   view.setSource(source.key);
 
@@ -139,6 +146,9 @@ function createApp(src: Source): App {
     else {
       // Outside the current filter: show the panel anyway.
       view.select(null);
+      chosen = tree.persons.get(id)?.name ?? id;
+      updateTitle();
+      showSettings(false);
       document.body.classList.add('panel-open');
       panel.show({id: `p:${id}`, kind: 'person', ref: id, label: tree.persons.get(id)?.name ?? id, estimated: false, weight: 1});
     }
@@ -158,14 +168,24 @@ function createApp(src: Source): App {
   });
 
   let selectedId: string | null = null;
+  let chosen: string | null = null;
+  const settingsToggle = $<HTMLButtonElement>('#settings-toggle');
+  function showSettings(open: boolean) {
+    gui.gui.open(open);
+    settingsToggle.setAttribute('aria-expanded', String(open));
+  }
+
   function select(n: GNode | null, fly: boolean) {
     selectedId = n?.id ?? null;
+    chosen = n?.label ?? null;
     view.select(n);
     panel.show(n);
     document.body.classList.toggle('panel-open', !!n);
     view.updateLabels();
     legendPicked = false;
     clearLegend($('#legend'));
+    updateTitle();
+    if (n) showSettings(false);
     if (n) playNetwork(n);
     if (n && fly) view.flyTo(n);
   }
@@ -187,12 +207,18 @@ function createApp(src: Source): App {
   // --- legend: an entry clicked lights its persons ------------------------------------
   let legendPicked = false;
   function drawLegend() {
-    if (legendPicked) view.highlightPersons(null);
+    if (legendPicked) {
+      view.highlightPersons(null);
+      chosen = null;
+      updateTitle();
+    }
     legendPicked = false;
     renderLegend($('#legend'), ctx, s, data, (entry, persons) => {
       panel.show(null);
       document.body.classList.remove('panel-open');
       legendPicked = !!entry;
+      chosen = entry?.label ?? null;
+      updateTitle();
       view.highlightPersons(entry ? persons : null);
       view.updateLabels();
       if (entry) sound.network(persons.size, hash(entry.label));
@@ -225,7 +251,14 @@ function createApp(src: Source): App {
     recontext();
   }
 
+  /** The browser title: what is selected, the highlighted year, then the file. */
+  function updateTitle() {
+    const year = s.cursor && s.timeMode === 'year' ? String(s.cursorYear) : null;
+    document.title = [chosen, year, source.name.replace(/\.ged$/i, '')].filter(Boolean).join(' · ');
+  }
+
   function showSourceName() {
+    updateTitle();
     $('#source').textContent = source.name;
     $('#source').title = source.fromUrl ? source.name : t('app.fromFile', {name: source.name});
   }
@@ -233,11 +266,11 @@ function createApp(src: Source): App {
   const gui = new SettingsGui(s, {
     changed: (impact: Impact) => {
       apply(impact);
-      saveState(s);
+      save();
     },
     replace: (next) => {
       gui.rebind(next);
-      saveState(s);
+      save();
       view.applyStyle(s);
       rebuildGraph();
       view.repin();
@@ -252,6 +285,9 @@ function createApp(src: Source): App {
     },
     overview: () => view.overview(),
   });
+  const settingsActions = $('#settings-actions');
+  gui.gui.domElement.querySelector('.lil-children')?.prepend(settingsActions);
+  settingsActions.hidden = false;
 
   function apply(impact: Impact) {
     switch (impact) {
@@ -305,13 +341,38 @@ function createApp(src: Source): App {
     muteButton.title = t(s.sound ? 'app.mute' : 'app.unmute');
   }
   function togglePlay() {
+    if (!view.playing && view.flying) view.flyThrough(false);
     view.play(!view.playing);
     showPlay();
   }
+  const flyButton = $<HTMLButtonElement>('#fly');
+  function showFly() {
+    flyButton.setAttribute('aria-pressed', String(view.flying));
+    flyButton.title = t(view.flying ? 'app.flyStop' : 'app.fly');
+  }
+  function flightShape(on: boolean) {
+    const next = on ? 'lifeline' : shapeBeforeFlight;
+    if (on) shapeBeforeFlight = s.personShape;
+    else shapeBeforeFlight = null;
+    if (!next || next === s.personShape) return;
+    s.personShape = next;
+    apply('objects');
+    gui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  }
+  function toggleFly() {
+    if (!view.flying && view.playing) {
+      view.play(false);
+      showPlay();
+    }
+    view.flyThrough(!view.flying);
+    showFly();
+  }
+  flyButton.addEventListener('click', toggleFly);
+  showFly();
   function toggleMute() {
     s.sound = !s.sound;
     sound.apply(s);
-    saveState(s);
+    save();
     showMute();
     gui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }
@@ -333,20 +394,23 @@ function createApp(src: Source): App {
     yearOut.textContent = String(s.cursorYear);
     cursorBox.checked = s.cursor;
     $('#timebar').classList.toggle('disabled', s.timeMode !== 'year');
+    updateTitle();
     gui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   }
   slider.addEventListener('input', () => {
     s.cursorYear = Number(slider.value);
     yearOut.textContent = slider.value;
+    updateTitle();
     view.travelTo(s.cursorYear);
     if (s.cursor) view.setCursor();
-    saveState(s);
+    save();
     gui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   });
   cursorBox.addEventListener('change', () => {
     s.cursor = cursorBox.checked;
+    updateTitle();
     view.setCursor();
-    saveState(s);
+    save();
     gui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
   });
 
@@ -355,8 +419,10 @@ function createApp(src: Source): App {
   window.addEventListener('keydown', (e) => {
     if ((e.target as HTMLElement).closest('input, textarea, select')) return;
     const step = e.shiftKey ? 60 : 20;
-    if (e.key === 'Escape') select(null, false);
-    else if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') {
+      select(null, false);
+      showSettings(false);
+    } else if (e.metaKey || e.ctrlKey || e.altKey) return;
     else if (e.key === 't' || e.key === 'T') togglePlay();
     else if (e.key === 'm' || e.key === 'M') toggleMute();
     else if (e.key === '/') {
@@ -369,6 +435,8 @@ function createApp(src: Source): App {
     e.preventDefault();
   });
   $('#help-toggle').addEventListener('click', () => $('#help').classList.toggle('open'));
+  settingsToggle.addEventListener('click', () => showSettings(gui.gui._closed));
+  $('#settings-close').addEventListener('click', () => showSettings(false));
 
   // A handle for poking at the running viewer from the browser console.
   (window as unknown as {__gedcom3d: unknown}).__gedcom3d = {view, settings: s, gui: gui.gui, sound};
