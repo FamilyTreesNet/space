@@ -79,6 +79,7 @@ index.html?ged=/data/tree.ged&root=I42&lang=en
 |---|---|
 | `ged` | A GEDCOM on the same server. Without it the page offers to open a file. |
 | `root` | The xref of the person to centre on. Without it: whoever has the deepest pedigree; among siblings, the one with a family of their own in the file, then the youngest. |
+| `person` | The xref of a person to select on start: their details open and the view flies to them. |
 | `lang` | `de` or `en`. |
 
 The dev server can serve your tree's files too. Name the directories it may

@@ -33,9 +33,17 @@
   <div id="legend"></div>
 
   <div id="timebar">
+    <button id="play" class="round" type="button" aria-pressed="false">
+      <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+      <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+    </button>
     <label class="cursor"><input id="cursor" type="checkbox"> <span data-i18n="app.cursor"></span></label>
     <input id="year" type="range" min="1500" max="2030" step="1" data-i18n-title="app.timeTravel">
     <output id="year-out">1850</output>
+    <button id="mute" class="round" type="button" aria-pressed="false">
+      <svg class="icon-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>
+      <svg class="icon-muted" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+    </button>
     <button id="help-toggle" data-i18n-title="app.helpTitle">?</button>
     <div id="help">
       <b data-i18n="help.title"></b>

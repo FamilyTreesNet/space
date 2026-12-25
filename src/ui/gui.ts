@@ -20,7 +20,7 @@ import {
   userPresets,
 } from '../settings';
 
-export type Impact = 'style' | 'objects' | 'repin' | 'layout' | 'graph' | 'grid' | 'cursor' | 'labels' | 'highlight';
+export type Impact = 'style' | 'objects' | 'repin' | 'layout' | 'graph' | 'grid' | 'cursor' | 'labels' | 'highlight' | 'sound' | 'motion';
 
 export interface GuiHooks {
   changed(impact: Impact): void;
@@ -187,6 +187,27 @@ export class SettingsGui {
     this.on(labels.add(s, 'labelSize', 8, 24, 1).name(t('gui.labelSize')), 'style');
     this.on(labels.add(s, 'labelDistance', 40, 800, 10).name(t('gui.labelDistance')), 'labels');
     labels.close();
+
+    const sound = g.addFolder(t('gui.sound'));
+    this.on(sound.add(s, 'sound').name(t('gui.soundOn')), 'sound');
+    this.on(sound.add(s, 'voice', options('voice', ['ambient', 'xylophone', 'chimes'])).name(t('gui.voice')), 'sound');
+    this.on(sound.add(s, 'loopVolume', 0, 1, 0.01).name(t('gui.loopVolume')), 'sound');
+    this.on(sound.add(s, 'volume', 0, 1, 0.01).name(t('gui.volume')), 'sound');
+    this.on(sound.add(s, 'windVolume', 0, 1, 0.01).name(t('gui.windVolume')), 'sound');
+    this.on(sound.add(s, 'windGap', 15, 300, 5).name(t('gui.windGap')), 'sound');
+    this.on(sound.add(s, 'windReact', 0, 3, 0.05).name(t('gui.windReact')), 'sound');
+    this.on(sound.add(s, 'chimeVolume', 0, 1, 0.01).name(t('gui.chimeVolume')), 'sound');
+    this.on(sound.add(s, 'chimeEvery', 3, 60, 1).name(t('gui.chimeEvery')), 'sound');
+    this.on(sound.add(s, 'symphonyVolume', 0, 1, 0.01).name(t('gui.symphonyVolume')), 'sound');
+    this.on(sound.add(s, 'reverb', 0, 1, 0.01).name(t('gui.reverb')), 'sound');
+    this.on(sound.add(s, 'scale', options('scale', ['pentatonic', 'major', 'minor', 'dorian', 'lydian'])).name(t('gui.scale')), 'sound');
+    this.on(sound.add(s, 'pitch', -12, 12, 1).name(t('gui.pitch')), 'sound');
+    sound.close();
+
+    const motion = g.addFolder(t('gui.motion'));
+    this.on(motion.add(s, 'motionSpeed', 0.1, 4, 0.05).name(t('gui.motionSpeed')), 'motion');
+    this.on(motion.add(s, 'motionTravel').name(t('gui.motionTravel')), 'motion');
+    motion.close();
 
     // Only the title bar shows at first; the folders open on demand.
     for (const f of [presets, filter, nodes, colors, time]) f.close();

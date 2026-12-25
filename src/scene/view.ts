@@ -34,6 +34,8 @@ interface Visual {
 export interface ViewCallbacks {
   onSelect(node: GNode | null): void;
   onHover(node: GNode | null): void;
+  /** The camera moved: its direction from the target, and its distance. */
+  onCamera?(dir: THREE.Vector3, distance: number): void;
 }
 
 const geometries = {
@@ -94,6 +96,11 @@ export class View {
     controls.zoomSpeed = 1.4;
     controls.addEventListener('change', () => {
       this.scheduleCameraSave();
+      if (this.cb.onCamera) {
+        const offset = g.camera().position.clone().sub(controls.target);
+        const distance = offset.length();
+        this.cb.onCamera(offset.normalize(), distance);
+      }
       // The camera moved under a still pointer: other names are near it now.
       if (this.pointer) this.scheduleLabels();
     });
@@ -451,6 +458,27 @@ export class View {
     this.updateLabels();
   }
 
+  /** Light a group of persons, a legend entry, and the families joining them; null for none. */
+  highlightPersons(refs: Set<string> | null) {
+    this.selected = null;
+    if (!refs) {
+      this.highlight = null;
+      this.restyleAll();
+      return;
+    }
+    const ids = new Set([...refs].map((r) => `p:${r}`));
+    const touching = new Map<string, number>();
+    for (const l of this.data.links) {
+      const a = typeof l.source === 'string' ? l.source : l.source.id;
+      const b = typeof l.target === 'string' ? l.target : l.target.id;
+      if (ids.has(a)) touching.set(b, (touching.get(b) ?? 0) + 1);
+      if (ids.has(b)) touching.set(a, (touching.get(a) ?? 0) + 1);
+    }
+    for (const [id, k] of touching) if (k >= 2 && !id.startsWith('p:')) ids.add(id);
+    this.highlight = ids;
+    this.restyleAll();
+  }
+
   select(n: GNode | null) {
     this.selected = n;
     this.highlight = n?.kind === 'person' ? lineageNodeIds(this.ctx, n.ref, this.data) : n ? new Set([n.id]) : null;
@@ -770,6 +798,54 @@ export class View {
       },
       {capture: true, passive: false},
     );
+  }
+
+  // --- motion (the play button) ------------------------------------------------------
+
+  private motion = {on: false, dir: 1, frame: 0, last: 0};
+
+  get playing(): boolean {
+    return this.motion.on;
+  }
+
+  /** Turn the view around the tree, and drift up and down the years if set. */
+  play(on: boolean) {
+    const controls = this.graph.controls() as OrbitControls;
+    this.motion.on = on;
+    controls.autoRotate = on;
+    controls.autoRotateSpeed = this.s.motionSpeed;
+    cancelAnimationFrame(this.motion.frame);
+    if (!on) return;
+    this.motion.last = performance.now();
+    const step = (now: number) => {
+      const dt = Math.min(0.1, (now - this.motion.last) / 1000);
+      this.motion.last = now;
+      controls.autoRotateSpeed = this.s.motionSpeed;
+      if (this.s.motionTravel) this.drift(dt);
+      this.motion.frame = requestAnimationFrame(step);
+    };
+    this.motion.frame = requestAnimationFrame(step);
+  }
+
+  private drift(dt: number) {
+    const axis = this.axisVector();
+    const along = (n: GNode) => (this.s.axis === 'vertical' ? n.y : n.z) ?? 0;
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const n of this.data.nodes) {
+      if (n.kind !== 'person' || this.undatedIds.has(n.id)) continue;
+      lo = Math.min(lo, along(n));
+      hi = Math.max(hi, along(n));
+    }
+    if (!(hi > lo)) return;
+    const at = (this.graph.controls() as OrbitControls).target.dot(axis);
+    if (at >= hi) this.motion.dir = -1;
+    else if (at <= lo) this.motion.dir = 1;
+    // At speed 1, the whole span of years in about a minute. The render loop's
+    // own controls.update() follows; a second one here would double the turning.
+    const v = axis.multiplyScalar((this.motion.dir * (hi - lo) * this.s.motionSpeed * dt) / 60);
+    this.graph.camera().position.add(v);
+    (this.graph.controls() as OrbitControls).target.add(v);
   }
 
   flyTo(n: GNode, ms = 1100) {

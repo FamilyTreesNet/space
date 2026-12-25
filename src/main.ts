@@ -7,16 +7,17 @@
 
 import './style.css';
 import {computeEvidence} from './evidence';
-import {Context, GNode, GraphData, buildGraph} from './graph';
+import {Context, GNode, GraphData, buildGraph, lineageNodeIds} from './graph';
 import {t, translateDocument} from './i18n';
 import {computeLines, deepestPedigree, defaultAnchors} from './lines';
 import {decodeGedcom} from './gedcom/decode';
 import {Tree, buildTree} from './model';
 import {Settings, loadState, saveState} from './settings';
+import {Soundscape} from './sound';
 import {computeGenerations, computeTimes} from './timeline';
 import {View} from './scene/view';
 import {Impact, SettingsGui} from './ui/gui';
-import {renderLegend} from './ui/legend';
+import {clearLegend, renderLegend} from './ui/legend';
 import {Panel} from './ui/panel';
 import {installOpen, toast} from './ui/open';
 import {installSearch} from './ui/search';
@@ -123,10 +124,12 @@ function createApp(src: Source): App {
   let ctx = makeContext(tree, root, source.key);
   const s: Settings = loadState();
   let data: GraphData;
+  const sound = new Soundscape(s);
 
   const view = new View($('#scene'), ctx, s, {
     onSelect: (n) => select(n, false),
     onHover: () => {},
+    onCamera: (dir, distance) => sound.camera({dir, distance}),
   });
   view.setSource(source.key);
 
@@ -154,18 +157,52 @@ function createApp(src: Source): App {
     close: () => select(null, false),
   });
 
+  let selectedId: string | null = null;
   function select(n: GNode | null, fly: boolean) {
+    selectedId = n?.id ?? null;
     view.select(n);
     panel.show(n);
     document.body.classList.toggle('panel-open', !!n);
     view.updateLabels();
+    legendPicked = false;
+    clearLegend($('#legend'));
+    if (n) playNetwork(n);
     if (n && fly) view.flyTo(n);
+  }
+
+  /** Sound the family network of a clicked person, in the key of their generation. */
+  function playNetwork(n: GNode) {
+    if (n.kind !== 'person') return sound.network(2, hash(n.id));
+    let size = 0;
+    for (const id of lineageNodeIds(ctx, n.ref, data)) if (id.startsWith('p:')) size++;
+    sound.network(size, ctx.generations.get(n.ref) ?? hash(n.ref));
+  }
+
+  function hash(text: string): number {
+    let h = 0;
+    for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return h;
+  }
+
+  // --- legend: an entry clicked lights its persons ------------------------------------
+  let legendPicked = false;
+  function drawLegend() {
+    if (legendPicked) view.highlightPersons(null);
+    legendPicked = false;
+    renderLegend($('#legend'), ctx, s, data, (entry, persons) => {
+      panel.show(null);
+      document.body.classList.remove('panel-open');
+      legendPicked = !!entry;
+      view.highlightPersons(entry ? persons : null);
+      view.updateLabels();
+      if (entry) sound.network(persons.size, hash(entry.label));
+    });
   }
 
   function rebuildGraph() {
     data = buildGraph(ctx, s);
     view.setData(data);
-    renderLegend($('#legend'), ctx, s, data);
+    drawLegend();
     updateTimebar();
   }
 
@@ -205,6 +242,8 @@ function createApp(src: Source): App {
       rebuildGraph();
       view.repin();
       view.setCursor();
+      sound.apply(s);
+      showMute();
     },
     lineLabels: () => ctx.lines.map((l) => l.label),
     resetAnchors: () => {
@@ -222,7 +261,7 @@ function createApp(src: Source): App {
       case 'objects':
         view.applyStyle(s);
         view.rebuildObjects();
-        renderLegend($('#legend'), ctx, s, data);
+        drawLegend();
         break;
       case 'repin':
         view.repin();
@@ -245,8 +284,42 @@ function createApp(src: Source): App {
       case 'highlight':
         view.refreshHighlight();
         break;
+      case 'sound':
+        sound.apply(s);
+        showMute();
+        break;
+      case 'motion':
+        break;
     }
   }
+
+  // --- play and mute ------------------------------------------------------------------
+  const playButton = $<HTMLButtonElement>('#play');
+  const muteButton = $<HTMLButtonElement>('#mute');
+  function showPlay() {
+    playButton.setAttribute('aria-pressed', String(view.playing));
+    playButton.title = t(view.playing ? 'app.pause' : 'app.play');
+  }
+  function showMute() {
+    muteButton.setAttribute('aria-pressed', String(!s.sound));
+    muteButton.title = t(s.sound ? 'app.mute' : 'app.unmute');
+  }
+  function togglePlay() {
+    view.play(!view.playing);
+    showPlay();
+  }
+  function toggleMute() {
+    s.sound = !s.sound;
+    sound.apply(s);
+    saveState(s);
+    showMute();
+    gui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
+  }
+  playButton.addEventListener('click', togglePlay);
+  $('#scene').addEventListener('dblclick', togglePlay);
+  muteButton.addEventListener('click', toggleMute);
+  showPlay();
+  showMute();
 
   // --- time bar -------------------------------------------------------------------
   const slider = $<HTMLInputElement>('#year');
@@ -283,6 +356,9 @@ function createApp(src: Source): App {
     if ((e.target as HTMLElement).closest('input, textarea, select')) return;
     const step = e.shiftKey ? 60 : 20;
     if (e.key === 'Escape') select(null, false);
+    else if (e.metaKey || e.ctrlKey || e.altKey) return;
+    else if (e.key === 't' || e.key === 'T') togglePlay();
+    else if (e.key === 'm' || e.key === 'M') toggleMute();
     else if (e.key === '/') {
       e.preventDefault();
       $<HTMLInputElement>('#search').focus();
@@ -295,16 +371,28 @@ function createApp(src: Source): App {
   $('#help-toggle').addEventListener('click', () => $('#help').classList.toggle('open'));
 
   // A handle for poking at the running viewer from the browser console.
-  (window as unknown as {__gedcom3d: unknown}).__gedcom3d = {view, settings: s, gui: gui.gui};
+  (window as unknown as {__gedcom3d: unknown}).__gedcom3d = {view, settings: s, gui: gui.gui, sound};
   view.applyStyle(s);
   rebuildGraph();
   view.setCursor();
   showSourceName();
-  if (!view.restoreCamera()) settleOverview();
+  const wanted = src.fromUrl ? params.get('person') : null;
+  if (wanted && tree.persons.has(wanted)) showPerson(wanted);
+  else if (!view.restoreCamera()) settleOverview();
 
   function settleOverview() {
     view.overview(0);
     setTimeout(() => view.overview(1200), 2500);
+  }
+
+  /** Open with this person chosen, flying to them again once the layout settles. */
+  function showPerson(id: string) {
+    view.overview(0);
+    selectPerson(id);
+    setTimeout(() => {
+      const n = view.findPerson(id);
+      if (n && selectedId === n.id) view.flyTo(n, 1200);
+    }, 2500);
   }
 
   return {

@@ -51,7 +51,7 @@ button.primary:hover { filter: brightness(1.08); }
 }
 
 .toast {
-  position: fixed; left: 50%; bottom: 76px; z-index: 70; max-width: min(560px, calc(100vw - 32px));
+  position: fixed; left: 50%; bottom: 156px; z-index: 70; max-width: min(560px, calc(100vw - 32px));
   transform: translate(-50%, 12px); opacity: 0; transition: opacity 0.25s, transform 0.25s;
   padding: 9px 16px; border-radius: 10px; background: var(--glass-strong); border: 1px solid var(--line);
 }
@@ -84,7 +84,7 @@ button.primary:hover { filter: brightness(1.08); }
 
 /* --- detail panel ----------------------------------------------------------- */
 #panel {
-  position: fixed; top: 14px; right: 16px; bottom: 76px; width: 360px; z-index: 12;
+  position: fixed; top: 14px; right: 16px; bottom: 156px; width: 360px; z-index: 12;
   background: var(--glass); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(12px);
   padding: 18px 18px 22px; overflow-y: auto; transform: translateX(calc(100% + 24px)); transition: transform 0.25s ease;
 }
@@ -126,7 +126,7 @@ button.primary:hover { filter: brightness(1.08); }
 
 /* --- legend ------------------------------------------------------------------- */
 #legend {
-  position: fixed; left: 16px; bottom: 76px; z-index: 10; max-width: 300px;
+  position: fixed; left: 16px; bottom: 156px; z-index: 10; max-width: 300px;
   background: var(--glass); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; backdrop-filter: blur(8px);
 }
 #legend h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
@@ -134,10 +134,15 @@ button.primary:hover { filter: brightness(1.08); }
 #legend li { display: flex; align-items: center; gap: 7px; margin: 2px 0; }
 .swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 6px currentColor; }
 #legend .foot { margin-top: 6px; font-size: 11px; color: var(--muted); }
+#legend li.pickable { cursor: pointer; margin: 0 -6px; padding: 1px 6px; border-radius: 6px; transition: background 0.15s, opacity 0.15s; }
+#legend li.pickable:hover { background: var(--chip); }
+#legend li.pickable:focus-visible { outline: 1px solid var(--accent); }
+#legend li.pickable[aria-pressed="true"] { background: var(--chip-hover); }
+#legend.picking li.pickable[aria-pressed="false"] { opacity: 0.5; }
 
 /* --- time bar ------------------------------------------------------------------ */
 #timebar {
-  position: fixed; left: 16px; right: 16px; bottom: 14px; height: 48px; z-index: 11;
+  position: fixed; left: 16px; right: 16px; bottom: 94px; height: 48px; z-index: 11;
   display: flex; align-items: center; gap: 14px; padding: 0 16px;
   background: var(--glass); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(8px);
 }
@@ -146,6 +151,19 @@ button.primary:hover { filter: brightness(1.08); }
 #year { flex: 1; accent-color: var(--accent); }
 #year-out { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 16px; color: var(--accent); width: 44px; text-align: right; }
 #help-toggle { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.04); }
+#timebar .round {
+  flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--line);
+  background: rgba(255,255,255,0.04); display: grid; place-items: center;
+}
+#timebar .round:hover { background: rgba(255,255,255,0.1); }
+#timebar .round svg { width: 16px; height: 16px; grid-area: 1 / 1; }
+#play svg { fill: var(--accent); }
+#play .icon-pause, #play[aria-pressed="true"] .icon-play { display: none; }
+#play[aria-pressed="true"] .icon-pause { display: block; }
+#mute svg { fill: var(--text); stroke: var(--text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#mute svg .wave { fill: none; }
+#mute .icon-muted, #mute[aria-pressed="true"] .icon-sound { display: none; }
+#mute[aria-pressed="true"] .icon-muted { display: block; }
 #help {
   display: none; position: absolute; right: 0; bottom: 58px; width: 360px; padding: 12px 14px; line-height: 1.8;
   background: var(--glass-strong); border: 1px solid var(--line); border-radius: var(--radius);

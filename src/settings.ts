@@ -13,6 +13,8 @@ import presetsFile from './presets.json';
 export type ColorBy = 'line' | 'evidence' | 'research' | 'sex' | 'generation' | 'surname';
 export type Scope = 'all' | 'lineage' | 'ancestors' | 'descendants';
 export type LabelMode = 'off' | 'selection' | 'near' | 'all';
+export type SoundScale = 'pentatonic' | 'major' | 'minor' | 'dorian' | 'lydian';
+export type Voice = 'ambient' | 'xylophone' | 'chimes';
 
 export interface Settings {
   // Nodes
@@ -85,6 +87,32 @@ export interface Settings {
   generations: number;
   showDetached: boolean;
   dimOpacity: number;
+
+  // Sound
+  sound: boolean;
+  /** What the struck notes sound like. */
+  voice: Voice;
+  /** The slow generative loops that play under everything; 0 = off. */
+  loopVolume: number;
+  volume: number;
+  windVolume: number;
+  /** Seconds between gusts of wind, on average. */
+  windGap: number;
+  /** How readily a fast spin or zoom raises a gust; 0 = never. */
+  windReact: number;
+  chimeVolume: number;
+  /** Degrees the view turns between chimes. */
+  chimeEvery: number;
+  symphonyVolume: number;
+  reverb: number;
+  scale: SoundScale;
+  /** Semitones above or below A. */
+  pitch: number;
+
+  // Motion (the play button)
+  motionSpeed: number;
+  /** Also drift up and down the years while turning. */
+  motionTravel: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -149,6 +177,23 @@ export const DEFAULTS: Settings = {
   generations: 0,
   showDetached: true,
   dimOpacity: 0.12,
+
+  sound: true,
+  voice: 'ambient',
+  loopVolume: 0.5,
+  volume: 0.7,
+  windVolume: 0.5,
+  windGap: 75,
+  windReact: 1,
+  chimeVolume: 0.6,
+  chimeEvery: 30,
+  symphonyVolume: 0.8,
+  reverb: 0.45,
+  scale: 'pentatonic',
+  pitch: 0,
+
+  motionSpeed: 0.8,
+  motionTravel: true,
 };
 
 const STATE_KEY = 'gedcom3d:settings';

@@ -124,63 +124,76 @@ export interface LegendEntry {
   color: string;
   label: string;
   count?: number;
+  /** Whether a person belongs to this entry: clicking it lights them. */
+  has?: (id: string) => boolean;
 }
 
 export function legend(ctx: Context, s: Settings, shown: Set<string>): {title: string; entries: LegendEntry[]} {
-  const count = (pred: (id: string) => boolean) => [...shown].filter(pred).length;
+  const entry = (color: string, label: string, has: (id: string) => boolean, counted = true): LegendEntry => ({
+    color,
+    label,
+    has,
+    count: counted ? [...shown].filter(has).length : undefined,
+  });
+  const ev = (id: string) => ctx.evidence.persons.get(id);
   switch (s.colorBy) {
     case 'evidence':
       return {
         title: t('legend.evidence'),
-        entries: (['record', 'secondary', 'hint', 'unsourced', 'none'] as Bucket[]).map((b) => ({
-          color: EVIDENCE_COLORS[b],
-          label: evidenceLabel(b),
-          count: count((id) => ctx.evidence.persons.get(id)?.state === b),
-        })),
+        entries: (['record', 'secondary', 'hint', 'unsourced', 'none'] as Bucket[]).map((b) =>
+          entry(EVIDENCE_COLORS[b], evidenceLabel(b), (id) => (ev(id)?.state ?? 'none') === b),
+        ),
       };
     case 'research':
       return {
         title: t('legend.research'),
         entries: [
-          {color: FRONTIER, label: t('legend.frontier'), count: count((id) => !!ctx.evidence.persons.get(id)?.frontier && !ctx.evidence.persons.get(id)?.detached)},
-          {color: DETACHED, label: t('legend.detached'), count: count((id) => !!ctx.evidence.persons.get(id)?.detached)},
-          {color: KNOWN, label: t('legend.known'), count: count((id) => !ctx.evidence.persons.get(id)?.frontier && !ctx.evidence.persons.get(id)?.detached)},
+          entry(FRONTIER, t('legend.frontier'), (id) => !!ev(id)?.frontier && !ev(id)?.detached),
+          entry(DETACHED, t('legend.detached'), (id) => !!ev(id)?.detached),
+          entry(KNOWN, t('legend.known'), (id) => !ev(id)?.frontier && !ev(id)?.detached),
         ],
       };
     case 'sex':
       return {
         title: t('legend.sex'),
         entries: [
-          {color: MALE, label: t('legend.male'), count: count((id) => ctx.tree.persons.get(id)?.sex === 'M')},
-          {color: FEMALE, label: t('legend.female'), count: count((id) => ctx.tree.persons.get(id)?.sex === 'F')},
-          {color: NEUTRAL, label: t('legend.unknown'), count: count((id) => !ctx.tree.persons.get(id)?.sex)},
+          entry(MALE, t('legend.male'), (id) => ctx.tree.persons.get(id)?.sex === 'M'),
+          entry(FEMALE, t('legend.female'), (id) => ctx.tree.persons.get(id)?.sex === 'F'),
+          entry(NEUTRAL, t('legend.unknown'), (id) => !ctx.tree.persons.get(id)?.sex),
         ],
       };
-    case 'generation':
+    case 'generation': {
+      const steps = [0, 2, 4, 6, 8, 10, 12];
+      // Each swatch stands for the generations nearest it.
+      const nearest = (g: number) => steps.reduce((a, b) => (Math.abs(b - g) < Math.abs(a - g) ? b : a));
       return {
         title: t('legend.generation'),
-        entries: [0, 2, 4, 6, 8, 10, 12].map((g) => ({
-          color: '#' + new Color().setHSL(0.62 - g * 0.045, 0.75, 0.6).getHexString(),
-          label: g === 0 ? t('legend.root') : t('legend.genN', {n: g}),
-        })),
+        entries: steps.map((g) =>
+          entry(
+            '#' + new Color().setHSL(0.62 - g * 0.045, 0.75, 0.6).getHexString(),
+            g === 0 ? t('legend.root') : t('legend.genN', {n: g}),
+            (id) => {
+              const gen = ctx.generations.get(id);
+              return gen !== undefined && nearest(gen) === g;
+            },
+            false,
+          ),
+        ),
       };
+    }
     case 'surname':
       return {title: t('legend.surname'), entries: []};
     default:
       return {
         title: t('legend.line'),
         entries: [
-          {color: CORE_COLOR, label: t('legend.core'), count: count((id) => !!ctx.lineInfo.get(id)?.core)},
-          ...ctx.lines.map((l, i) => ({
-            color: lineColor(s, i),
-            label: l.label,
-            count: count((id) => !!ctx.lineInfo.get(id)?.lines.includes(i)),
-          })),
-          {color: fade('#ffffff', s.background, s.collateralFade), label: t('legend.collateral')},
-          {color: NEUTRAL, label: t('legend.noLine'), count: count((id) => {
+          entry(CORE_COLOR, t('legend.core'), (id) => !!ctx.lineInfo.get(id)?.core),
+          ...ctx.lines.map((l, i) => entry(lineColor(s, i), l.label, (id) => !!ctx.lineInfo.get(id)?.lines.includes(i))),
+          entry(fade('#ffffff', s.background, s.collateralFade), t('legend.collateral'), (id) => !!ctx.lineInfo.get(id)?.collateral, false),
+          entry(NEUTRAL, t('legend.noLine'), (id) => {
             const i = ctx.lineInfo.get(id);
             return !i || (!i.core && !i.lines.length);
-          })},
+          }),
         ],
       };
   }
