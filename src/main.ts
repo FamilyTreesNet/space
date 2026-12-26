@@ -109,12 +109,12 @@ function link(file: string | null, person: string | null) {
 function treeLink(view: string): string | null {
   if (view === 'space') return location.href;
   const p = new URLSearchParams();
-  if (linked.file) p.set('file', linked.file);
+  if (linked.file) p.set('ged', linked.file);
   if (linked.file && linked.person) p.set('person', linked.person);
   if (view !== 'centered') p.set('view', view);
-  return `/tree/?${p}`;
+  return `/tree/#${p}`;
 }
-const treeFile = (src: Source) => (src.fromUrl ? /^url:\/heijns\/gedcom\/([^/]+)\.ged$/i.exec(src.key)?.[1] ?? null : null);
+const treeFile = (src: Source) => (src.fromUrl ? /^url:\/gedcom\/heijns\/([^/]+)\.ged$/i.exec(src.key)?.[1] ?? null : null);
 
 async function fromFile(file: File): Promise<Source | undefined> {
   const {text, warning} = decodeGedcom(await file.arrayBuffer());
