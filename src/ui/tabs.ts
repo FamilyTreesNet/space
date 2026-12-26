@@ -1,29 +1,27 @@
 /**
- * The family tree's tabs (Centered, Tree, Time, Photos, Space), when this page is served beside the family
- * tree at /tree/. Its tabs.js draws them. When that file isn't on this site, the browser remembers so, and later
- * visits don't look for it again; add ?tabs to the address to look once more.
+ * Tabs to the other pages of the site this one is part of. Off unless the build names a module that draws them,
+ * an address on the same server:
+ *
+ *   VITE_TABS_MODULE=/tree/js/tabs.js npm run build
+ *
+ * It's loaded while the page runs, not bundled, so the site can change its tabs without a new build here.
  */
 
-const SOURCE = '/tree/js/tabs.js';
-const MISSING = 'space.tabsMissing';
+const SOURCE: string | undefined = import.meta.env.VITE_TABS_MODULE || undefined;
 
 type Tabs = {refresh(): void};
 type TabsModule = {fillTabs(box: HTMLElement, options: {here: string; link: (view: string) => string | null}): Tabs};
 
 export async function installTabs(box: HTMLElement, link: (view: string) => string | null): Promise<Tabs | null> {
-  if (new URLSearchParams(location.search).has('tabs')) localStorage.removeItem(MISSING);
-  if (localStorage.getItem(MISSING)) return null;
+  if (!SOURCE) return null;
   try {
-    const head = await fetch(SOURCE, {method: 'HEAD', cache: 'no-cache'});
-    const type = head.headers.get('content-type') ?? '';
-    if (!head.ok || !/javascript/.test(type)) {
-      if (head.status === 404 || head.ok) localStorage.setItem(MISSING, String(Date.now()));
-      return null;
-    }
-    const module = (await import(/* @vite-ignore */ SOURCE)) as TabsModule;
+    const url = new URL(SOURCE, location.href);
+    if (url.origin !== location.origin) return null;
+    const module = (await import(/* @vite-ignore */ url.href)) as TabsModule;
+    const tabs = module.fillTabs(box, {here: 'space', link});
     box.hidden = false;
-    return module.fillTabs(box, {here: 'space', link});
+    return tabs;
   } catch {
-    return null; // offline or a server error: try again next time
+    return null; // not there, or offline: the page works without them
   }
 }

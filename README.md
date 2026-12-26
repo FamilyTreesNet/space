@@ -91,6 +91,15 @@ GEDCOM3D_ROOT=~/my-tree GEDCOM3D_SERVE=data,media npm run dev
 # → http://127.0.0.1:5173/?ged=/data/tree.ged
 ```
 
+When the viewer is one page of a larger site, `VITE_TABS_MODULE` shows that
+site's tabs along the top. It names a JavaScript module on the same server that
+exports `fillTabs(box, {here, link})`. The page loads it while it runs, and
+without the setting there are no tabs and nothing is requested:
+
+```sh
+VITE_TABS_MODULE=/tree/js/tabs.js npm run build
+```
+
 Keyboard: `/` search, `O` open a file, `F` overview, `↑` `↓` through time,
 `Esc` clear the selection.
 
