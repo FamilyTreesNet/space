@@ -1,11 +1,12 @@
-import {existsSync, readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
 import {Qualifier, parseDate, putsMonthFirst, setDateFormat} from '../src/gedcom/date';
 import {setLang} from '../src/i18n';
-import {DEMO, REPO} from './fixture';
+import {DEMO} from './fixture';
 
-// The family site keeps one list of sample dates that each of its readers is tested against.
-const SAMPLES = REPO + '../tree/sample-dates.json';
+// A JSON list of dates and how each should read, for keeping several readers in step:
+//   SAMPLE_DATES=dates.json npx vitest run test/date.spec.ts
+const {SAMPLE_DATES} = process.env;
 
 afterEach(() => {
   setLang('de');
@@ -130,8 +131,8 @@ describe('parseDate', () => {
     fromto: 'between',
     from: 'from',
   };
-  it.skipIf(!existsSync(SAMPLES))('reads the family site\'s sample dates', () => {
-    const samples = JSON.parse(readFileSync(SAMPLES, 'utf8'));
+  it.skipIf(!SAMPLE_DATES)('reads the dates in SAMPLE_DATES', () => {
+    const samples = JSON.parse(readFileSync(SAMPLE_DATES as string, 'utf8'));
     for (const s of samples) {
       const d = parseDate(s.date);
       if (s.year === null) {
