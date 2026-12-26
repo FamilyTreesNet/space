@@ -14,9 +14,14 @@ export type ColorBy = 'line' | 'evidence' | 'research' | 'sex' | 'generation' | 
 export type Scope = 'all' | 'lineage' | 'ancestors' | 'descendants';
 export type LabelMode = 'off' | 'selection' | 'near' | 'all';
 export type SoundScale = 'pentatonic' | 'major' | 'minor' | 'dorian' | 'lydian';
+/** Nov 7, 1678 (mdy) or 7 Nov 1678 (dmy). "auto" goes by the browser's language and region. */
+export type DateFormat = 'auto' | 'mdy' | 'dmy';
 export type Voice = 'ambient' | 'xylophone' | 'chimes';
 
 export interface Settings {
+  /** The family tree page (tree/js/settings.js) reads and writes this one too, in the same saved state. */
+  dateFormat: DateFormat;
+
   // Nodes
   showUnions: boolean;
   events: Record<EventTag, boolean>;
@@ -116,6 +121,8 @@ export interface Settings {
 }
 
 export const DEFAULTS: Settings = {
+  dateFormat: 'auto',
+
   showUnions: true,
   events: Object.fromEntries(EVENT_TAGS.map((t) => [t, false])) as Record<EventTag, boolean>,
   showPlaces: false,
@@ -196,7 +203,7 @@ export const DEFAULTS: Settings = {
   motionTravel: true,
 };
 
-const STATE_KEY = 'gedcom3d:settings';
+export const STATE_KEY = 'gedcom3d:settings';
 const PRESETS_KEY = 'gedcom3d:presets';
 
 type Presets = Record<string, Partial<Settings>>;

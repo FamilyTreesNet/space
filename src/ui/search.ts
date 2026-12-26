@@ -3,6 +3,7 @@
  * names, other names, years and the xref.
  */
 
+import {t} from '../i18n';
 import {Tree} from '../model';
 
 export function fold(s: string): string {
@@ -37,12 +38,12 @@ export function hint(tree: Tree, id: string): string {
   if (!p) return '';
   const year = (tags: string[]) => {
     const d = p.events.find((e) => tags.includes(e.tag) && e.date?.year)?.date;
-    const mark = d && ({abt: 'c. ', est: 'c. ', cal: 'c. ', bef: 'before ', aft: 'after '} as Record<string, string>)[d.qualifier];
+    const mark = d && ({abt: '~', est: '~', cal: '~', bef: 'before ', aft: 'after '} as Record<string, string>)[d.qualifier];
     return d ? `${mark ?? ''}${d.year}` : '';
   };
   const b = year(['BIRT', 'CHR']);
   const d = year(['DEAT', 'BURI']);
-  if (b && d) return `${b} – ${d}`;
+  if (b && d) return t('tip.years', {a: b, b: d});
   if (b) return `b. ${b}`;
   if (d) return `d. ${d}`;
   const names = (ids: (string | undefined)[]) =>

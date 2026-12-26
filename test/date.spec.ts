@@ -1,13 +1,43 @@
 import {existsSync, readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
-import {Qualifier, parseDate} from '../src/gedcom/date';
+import {Qualifier, parseDate, putsMonthFirst, setDateFormat} from '../src/gedcom/date';
 import {setLang} from '../src/i18n';
 import {DEMO, REPO} from './fixture';
 
 // The family site keeps one list of sample dates that each of its readers is tested against.
 const SAMPLES = REPO + '../tree/sample-dates.json';
 
-afterEach(() => setLang('de'));
+afterEach(() => {
+  setLang('de');
+  setDateFormat('dmy');
+});
+
+describe('date format', () => {
+  it('knows which regions put the month first', () => {
+    expect(['en-US', 'es-US', 'en-CA', 'en-PH'].filter(putsMonthFirst)).toHaveLength(4);
+    expect(['en-GB', 'en-AU', 'nl-NL', 'de-DE', 'fr-CA', 'ja', '', 'nonsense!'].filter(putsMonthFirst)).toEqual([]);
+  });
+
+  it('changes dates that were already read', () => {
+    setLang('en');
+    const d = parseDate('7 NOV 1678');
+    const range = parseDate('BET 1680 AND 29 JUN 1682');
+    expect(d?.display).toBe('7 November 1678');
+    setDateFormat('auto', 'en-US');
+    expect(d?.display).toBe('November 7, 1678');
+    expect(range?.display).toBe('between 1680 and June 29, 1682');
+    expect(parseDate('NOV 1678')?.display).toBe('November 1678');
+    setDateFormat('auto', 'en-GB');
+    expect(d?.display).toBe('7 November 1678');
+    setDateFormat('mdy', 'en-GB');
+    expect(d?.display).toBe('November 7, 1678');
+  });
+
+  it('leaves German dates German unless asked', () => {
+    setDateFormat('auto', 'en-US');
+    expect(parseDate('7 NOV 1678')?.display).toBe('7. November 1678');
+  });
+});
 
 describe('parseDate', () => {
   it.each([

@@ -1,4 +1,5 @@
-import {Key, t} from '../i18n';
+import {Key, lang, t} from '../i18n';
+import type {DateFormat} from '../settings';
 
 /**
  * GEDCOM dates, as far as this tree uses them: exact days, month-years, bare
@@ -34,7 +35,8 @@ export interface GDate {
   year: number;
   /** Fractional year for ordering events. */
   sort: number;
-  display: string;
+  /** Written out in the current language and date format, so it changes with them. */
+  readonly display: string;
 }
 
 const MONTHS = [
@@ -121,9 +123,26 @@ function sortOf(p: Point): number {
   return p.year + ((p.month ?? 7) - 1) / 12 + ((p.day ?? 15) - 1) / 372;
 }
 
+/** Whether people with this browser language put the month first: the US, and places that write dates its way. */
+export function putsMonthFirst(language: string): boolean {
+  if (/-US\b/i.test(language)) return true;
+  try {
+    const parts = new Intl.DateTimeFormat(language, {year: 'numeric', month: 'short', day: 'numeric'}).formatToParts(0);
+    return parts.map((p) => p.type).filter((type) => type !== 'literal').join() === 'month,day,year';
+  } catch {
+    return false;
+  }
+}
+
+let monthFirst = false;
+
+export function setDateFormat(format: DateFormat, language = globalThis.navigator?.language ?? '') {
+  monthFirst = format === 'mdy' || (format === 'auto' && lang() === 'en' && putsMonthFirst(language));
+}
+
 export function formatPoint(p: Point): string {
   const month = p.month ? t(`month.${p.month}` as Key) : '';
-  if (p.day && p.month) return t('date.day', {day: p.day, month, year: p.year});
+  if (p.day && p.month) return t(monthFirst ? 'date.monthFirst' : 'date.day', {day: p.day, month, year: p.year});
   if (p.month) return t('date.month', {month, year: p.year});
   return String(p.year);
 }
@@ -151,7 +170,7 @@ export function parseDate(raw: string | undefined): GDate | undefined {
   const make = (qualifier: Qualifier, start: Point, end?: Point): GDate => {
     const year = end ? Math.round((start.year + end.year) / 2) : start.year;
     const sort = end ? (sortOf(start) + sortOf(end)) / 2 : sortOf(start);
-    return {raw, qualifier, start, end, year, sort, display: display(qualifier, start, end)};
+    return {raw, qualifier, start, end, year, sort, get display() { return display(qualifier, start, end); }};
   };
 
   let m = /^BET\s+(.+?)\s+AND\s+(.+)$/.exec(up);

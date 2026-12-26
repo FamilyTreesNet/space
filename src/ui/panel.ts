@@ -58,6 +58,11 @@ export class Panel {
     this.render();
   }
 
+  /** Draw it again, after a setting changed how something in it reads. */
+  refresh() {
+    this.render();
+  }
+
   private render() {
     const n = this.current;
     this.el.classList.toggle('open', !!n);
@@ -110,7 +115,7 @@ export class Panel {
   private lifeLine(symbol: string, ev: GEvent | undefined): string {
     if (!ev || (!ev.date && !ev.place)) return '';
     const parts = [ev.date?.display ?? ev.dateRaw, ev.place ? placeText(ev.place) : undefined].filter(Boolean) as string[];
-    return `<div class="life">${this.dot(ev)}<span class="sym">${symbol}</span> ${esc(parts.join(', '))}</div>`;
+    return `<div class="life">${this.dot(ev)}<span class="sym">${symbol}</span> ${esc(parts.join(' - '))}</div>`;
   }
 
   private eventTitle(ev: GEvent): string {

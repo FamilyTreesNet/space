@@ -10,9 +10,10 @@ import {computeEvidence} from './evidence';
 import {Context, GNode, GraphData, buildGraph, lineageNodeIds} from './graph';
 import {t, translateDocument} from './i18n';
 import {computeLines, deepestPedigree, defaultAnchors} from './lines';
+import {setDateFormat} from './gedcom/date';
 import {decodeGedcom} from './gedcom/decode';
 import {Tree, buildTree} from './model';
-import {Settings, loadState, saveState} from './settings';
+import {STATE_KEY, Settings, loadState, saveState} from './settings';
 import {Soundscape} from './sound';
 import {computeGenerations, computeTimes} from './timeline';
 import {View} from './scene/view';
@@ -143,6 +144,7 @@ function createApp(src: Source): App {
   let ctx = makeContext(tree, root, source.key);
   link(treeFile(src), src.fromUrl && tree.persons.has(params.get('person') ?? '') ? params.get('person') : root);
   const s: Settings = loadState();
+  setDateFormat(s.dateFormat);
   let data: GraphData;
   const sound = new Soundscape(s);
   /** People are drawn as lifelines while flying through; what is saved is their usual shape. */
@@ -307,12 +309,26 @@ function createApp(src: Source): App {
     },
     overview: () => view.overview(),
   });
+  // The date format can also be changed on the family tree page, open in another tab.
+  addEventListener('storage', (e) => {
+    if (e.key !== STATE_KEY) return;
+    const {dateFormat} = loadState();
+    if (dateFormat === s.dateFormat) return;
+    s.dateFormat = dateFormat;
+    gui.gui.controllersRecursive().forEach((c) => c.updateDisplay());
+    apply('dates');
+  });
   const settingsActions = $('#settings-actions');
   gui.gui.domElement.querySelector('.lil-children')?.prepend(settingsActions);
   settingsActions.hidden = false;
 
   function apply(impact: Impact) {
     switch (impact) {
+      case 'dates':
+        setDateFormat(s.dateFormat);
+        if (Object.values(s.events).some(Boolean)) rebuildGraph(); // event nodes carry their date in their name
+        panel.refresh();
+        break;
       case 'style':
         view.applyStyle(s);
         break;

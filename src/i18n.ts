@@ -47,6 +47,7 @@ const de = {
   'month.5': 'Mai', 'month.6': 'Juni', 'month.7': 'Juli', 'month.8': 'August',
   'month.9': 'September', 'month.10': 'Oktober', 'month.11': 'November', 'month.12': 'Dezember',
   'date.day': '{day}. {month} {year}',
+  'date.monthFirst': '{month} {day}, {year}',
   'date.month': '{month} {year}',
   'date.abt': 'um {d}',
   'date.est': 'geschätzt {d}',
@@ -117,6 +118,7 @@ const de = {
 
   'tip.estimated': '≈ {year} (geschätzt)',
   'tip.undated': 'ohne Datum',
+  'tip.years': '{a} bis {b}',
 
   'panel.close': 'Schließen (Esc)',
   'panel.parents': 'Eltern',
@@ -261,6 +263,10 @@ const de = {
   'gui.fogDensity': 'Nebeldichte',
 
   'gui.labels': 'Beschriftung',
+  'gui.dateFormat': 'Datumsformat',
+  'gui.dateFormat.auto': 'automatisch',
+  'gui.dateFormat.mdy': 'November 7, 1678',
+  'gui.dateFormat.dmy': '7. November 1678',
   'gui.labelMode': 'Namen',
   'gui.labelMode.off': 'aus',
   'gui.labelMode.selection': 'Auswahl & Hover',
@@ -342,6 +348,7 @@ const en: Record<Key, string> = {
   'month.5': 'May', 'month.6': 'June', 'month.7': 'July', 'month.8': 'August',
   'month.9': 'September', 'month.10': 'October', 'month.11': 'November', 'month.12': 'December',
   'date.day': '{day} {month} {year}',
+  'date.monthFirst': '{month} {day}, {year}',
   'date.month': '{month} {year}',
   'date.abt': 'about {d}',
   'date.est': 'estimated {d}',
@@ -412,6 +419,7 @@ const en: Record<Key, string> = {
 
   'tip.estimated': '≈ {year} (estimated)',
   'tip.undated': 'undated',
+  'tip.years': '{a} to {b}',
 
   'panel.close': 'Close (Esc)',
   'panel.parents': 'Parents',
@@ -556,6 +564,10 @@ const en: Record<Key, string> = {
   'gui.fogDensity': 'Fog density',
 
   'gui.labels': 'Labels',
+  'gui.dateFormat': 'Date format',
+  'gui.dateFormat.auto': 'automatic',
+  'gui.dateFormat.mdy': 'November 7, 1678',
+  'gui.dateFormat.dmy': '7 November 1678',
   'gui.labelMode': 'Names',
   'gui.labelMode.off': 'off',
   'gui.labelMode.selection': 'selection & hover',

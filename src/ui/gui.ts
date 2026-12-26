@@ -20,7 +20,7 @@ import {
   userPresets,
 } from '../settings';
 
-export type Impact = 'style' | 'objects' | 'repin' | 'layout' | 'graph' | 'grid' | 'cursor' | 'labels' | 'highlight' | 'sound' | 'motion';
+export type Impact = 'dates' | 'style' | 'objects' | 'repin' | 'layout' | 'graph' | 'grid' | 'cursor' | 'labels' | 'highlight' | 'sound' | 'motion';
 
 export interface GuiHooks {
   changed(impact: Impact): void;
@@ -66,10 +66,12 @@ export class SettingsGui {
 
     const presets = g.addFolder(t('gui.presets'));
     this.presetCtl = presets.add(this.preset, 'name', presetOptions()).name(t('gui.preset'));
+    // A preset is a look; how you read dates stays yours.
+    const keepDates = (next: Settings): Settings => ({...next, dateFormat: s.dateFormat});
     const actions = {
       load: () => {
         const p = allPresets()[this.preset.name];
-        if (p) this.hooks.replace(merge(DEFAULTS, p));
+        if (p) this.hooks.replace(keepDates(merge(DEFAULTS, p)));
       },
       saveAs: () => {
         const name = prompt(t('gui.promptName'), this.preset.name === DEFAULT_PRESET ? '' : this.preset.name);
@@ -96,7 +98,7 @@ export class SettingsGui {
           prompt(t('gui.jsonPrompt'), json);
         }
       },
-      reset: () => this.hooks.replace(merge(DEFAULTS, builtinPresets()[DEFAULT_PRESET])),
+      reset: () => this.hooks.replace(keepDates(merge(DEFAULTS, builtinPresets()[DEFAULT_PRESET]))),
     };
     presets.add(actions, 'load').name(t('gui.load'));
     presets.add(actions, 'saveAs').name(t('gui.saveAs'));
@@ -181,6 +183,7 @@ export class SettingsGui {
     fx.close();
 
     const labels = g.addFolder(t('gui.labels'));
+    this.on(labels.add(s, 'dateFormat', options('dateFormat', ['auto', 'mdy', 'dmy'])).name(t('gui.dateFormat')), 'dates');
     this.on(labels.add(s, 'labels', options('labelMode', ['off', 'selection', 'near', 'all'])).name(t('gui.labelMode')), 'labels');
     this.on(labels.add(s, 'pointerRadius', 0, 300, 5).name(t('gui.pointerRadius')), 'labels');
     this.on(labels.add(s, 'pointerMax', 1, 80, 1).name(t('gui.pointerMax')), 'labels');

@@ -449,7 +449,7 @@ export class View {
       const p = this.ctx.tree.persons.get(n.ref);
       const b = p?.events.find((e) => (e.tag === 'BIRT' || e.tag === 'CHR') && e.date)?.date?.year;
       const d = p?.events.find((e) => (e.tag === 'DEAT' || e.tag === 'BURI') && e.date)?.date?.year;
-      const life = b || d ? `${b ?? '?'}–${d ?? ''}` : t?.year !== undefined ? tr('tip.estimated', {year: t.year}) : tr('tip.undated');
+      const life = b && d ? tr('tip.years', {a: b, b: d}) : b || d ? `${b ?? '?'}–${d ?? ''}` : t?.year !== undefined ? tr('tip.estimated', {year: t.year}) : tr('tip.undated');
       return `<b>${esc(n.label)}</b>${life ? `<br><span>${esc(life)}</span>` : ''}`;
     }
     const kind = tr(`kind.${n.kind}` as Key);

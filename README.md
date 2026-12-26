@@ -37,7 +37,8 @@ your browser and never uploaded.
   reload, presets can be saved, and *Copy as JSON* hands one over for
   `src/presets.json`.
 - **German and English.** It follows the browser; `?lang=de` or `?lang=en`
-  forces one.
+  forces one. Dates read November 7, 1678 where the browser's region writes them
+  that way, else 7 November 1678. *Labels → Date format* picks one.
 
 ![The detail panel of a person in the demo: life dates, family, events with their citations](docs/panel.png)
 
