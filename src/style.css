@@ -89,12 +89,14 @@ button.primary:hover { filter: brightness(1.08); }
 #results { max-height: min(420px, 60vh); overflow: auto; }
 #results li { padding: 7px 12px; border-radius: 8px; cursor: pointer; }
 #results li .hint { display: block; color: var(--muted); font-size: 12px; }
-#tabs {
+#tabs, #files {
   --tabs-back: var(--glass); --tabs-line: var(--line); --tabs-text: var(--text); --tabs-hover: var(--chip-hover); --tabs-on: var(--accent);
   flex: none; backdrop-filter: blur(8px);
 }
-#tabs[hidden] { display: none; }
+#tabs[hidden], #files[hidden] { display: none; }
 @media (max-width: 1100px) { .brand small, .brand em { display: none; } }
+/* With the site's files beside the search field there is less room. */
+@media (max-width: 1000px) { .has-files #tabs .label { display: none; } }
 #results li.active, #results li:hover { background: var(--chip-hover); }
 
 /* --- detail panel ----------------------------------------------------------- */
@@ -254,6 +256,12 @@ body.panel-open .lil-gui.lil-root.autoPlace { right: 392px; }
   #year { min-width: 0; width: 0; }
   .brand small { display: none; }
   #tabs .label { display: none; }
+  /* The tabs move to a row of their own, and the name makes way. */
+  .has-files { flex-wrap: wrap; }
+  .has-files .brand { display: none; }
+  .has-files #tabs { order: 1; margin-right: auto; }
+  .has-files .search { flex: 1 1 0; }
+  .has-files #results { left: auto; right: 0; width: min(340px, calc(100vw - 32px)); }
   .brand em { display: none; }
   #panel { width: auto; left: 16px; top: auto; bottom: 86px; max-height: 55vh; }
   body.panel-open .lil-gui.lil-root.autoPlace { right: 16px; }

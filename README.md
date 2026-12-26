@@ -94,9 +94,12 @@ GEDCOM3D_ROOT=~/my-tree GEDCOM3D_SERVE=data,media npm run dev
 When the viewer is one page of a larger site, `VITE_TABS_MODULE` shows that
 site's tabs along the top. It names a JavaScript module on the same server that
 exports `fillTabs(box, {here, open})`, where `open()` gives the path of the file
-on screen and the xref of the person selected, as `{ged, person}`. The page loads
-it while it runs, and without the setting there are no tabs and nothing is
-requested:
+on screen, its name and the xref of the person selected, as `{ged, name, person}`.
+The page loads it while it runs, and without the setting there are no tabs and nothing is
+requested. The module may also export `fillFiles(box, {open, load})`, for a
+dropdown of the site's family files beside the search field. It resolves to null
+when there are none to offer, and otherwise calls `load({ged, person})` with the
+path of the file picked and the xref of who to open it on:
 
 ```sh
 VITE_TABS_MODULE=/tree/js/tabs.js npm run build

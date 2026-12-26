@@ -22,7 +22,7 @@ import {clearLegend, renderLegend} from './ui/legend';
 import {Panel} from './ui/panel';
 import {installOpen, toast} from './ui/open';
 import {installSearch} from './ui/search';
-import {installTabs, type Shown} from './ui/tabs';
+import {installSite, type Picked, type Shown} from './ui/tabs';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -99,13 +99,21 @@ async function fromUrl(gedPath: string, params: URLSearchParams): Promise<Source
   };
 }
 
-/** The file and person on screen, for the tabs. A file opened from disk has no address. */
-const shown: Shown = {ged: null, person: null};
-let tabs: {refresh(): void} | null = null;
-function showing(ged: string | null, person: string | null) {
-  shown.ged = ged;
-  shown.person = person;
-  tabs?.refresh();
+/** The file and person on screen, for the site's tabs and files. A file opened from disk has no address. */
+const shown: Shown = {ged: null, person: null, name: null};
+const siteParts: {refresh(): void}[] = [];
+function showing(ged: string | null, person: string | null, name = shown.name) {
+  Object.assign(shown, {ged, person, name});
+  for (const part of siteParts) part.refresh();
+}
+/** Opens another of the site's files, as a link to it would. */
+function openPicked({ged, person}: Picked) {
+  const params = new URLSearchParams(location.search);
+  params.set('ged', ged);
+  params.delete('root');
+  if (person) params.set('person', person);
+  else params.delete('person');
+  location.assign(`${location.pathname}?${params}`);
 }
 const pathOf = (src: Source) => (src.fromUrl ? src.key.replace(/^url:/, '') : null);
 
@@ -134,7 +142,7 @@ function createApp(src: Source): App {
   let root = pickRoot(tree, src.root);
 
   let ctx = makeContext(tree, root, source.key);
-  showing(pathOf(src), src.fromUrl && tree.persons.has(params.get('person') ?? '') ? params.get('person') : root);
+  showing(pathOf(src), src.fromUrl && tree.persons.has(params.get('person') ?? '') ? params.get('person') : root, src.name.replace(/\.ged$/i, ''));
   const s: Settings = loadState();
   setDateFormat(s.dateFormat);
   let data: GraphData;
@@ -499,7 +507,7 @@ function createApp(src: Source): App {
       tree = next.tree;
       source = next;
       root = pickRoot(tree, next.root);
-      showing(pathOf(next), root);
+      showing(pathOf(next), root, next.name.replace(/\.ged$/i, ''));
       view.forget();
       view.setSource(source.key);
       ctx = makeContext(tree, root, source.key);
@@ -516,9 +524,12 @@ function createApp(src: Source): App {
 
 async function main() {
   translateDocument();
-  installTabs($('#tabs'), () => shown).then((made) => {
-    tabs = made;
-    tabs?.refresh();
+  installSite({tabs: $('#tabs'), files: $('#files')}, () => shown, openPicked, (part, name) => {
+    siteParts.push(part);
+    part.refresh();
+    if (name !== 'files') return;
+    $('#source').hidden = true; // the dropdown names the file
+    $('#top').classList.add('has-files');
   });
   const loading = $('#loading');
   let app: App | undefined;
