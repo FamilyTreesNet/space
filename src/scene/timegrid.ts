@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import SpriteText from 'three-spritetext';
+import {yearText} from '../gedcom/date';
 import {t as tr} from '../i18n';
 import {Settings} from '../settings';
 
@@ -100,10 +101,10 @@ export function buildTimeGrid(group: THREE.Group, s: Settings, spec: GridSpec) {
     if (century) {
       group.add(ring(R, t, GRID_COLOR, Math.min(1, o * 2.6)));
       group.add(disc(R, t, GRID_COLOR, o * 0.09));
-      group.add(label(String(y), R, t, GRID_COLOR, Math.max(9, R * 0.06), Math.min(1, o * 4)));
+      group.add(label(yearText(y), R, t, GRID_COLOR, Math.max(9, R * 0.06), Math.min(1, o * 4)));
     } else if (s.decades) {
       group.add(ring(R * (half ? 1 : 0.985), t, GRID_COLOR, o * (half ? 0.9 : 0.4)));
-      if (half) group.add(label(String(y), R, t, GRID_COLOR, Math.max(6, R * 0.035), Math.min(1, o * 2.6)));
+      if (half) group.add(label(yearText(y), R, t, GRID_COLOR, Math.max(6, R * 0.035), Math.min(1, o * 2.6)));
     }
   }
   addAxis(group, spec.timeCoord(from - 5), spec.timeCoord(to + 5), o);
@@ -112,7 +113,7 @@ export function buildTimeGrid(group: THREE.Group, s: Settings, spec: GridSpec) {
     const t = spec.timeCoord(s.cursorYear);
     group.add(ring(R * 1.04, t, CURSOR_COLOR, 0.95));
     group.add(disc(R * 1.04, t, CURSOR_COLOR, 0.06));
-    group.add(label(String(s.cursorYear), R * 1.04, t, CURSOR_COLOR, Math.max(11, R * 0.07), 1));
+    group.add(label(yearText(s.cursorYear), R * 1.04, t, CURSOR_COLOR, Math.max(11, R * 0.07), 1));
   }
 }
 

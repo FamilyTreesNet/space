@@ -5,7 +5,7 @@ import type {DateFormat} from '../settings';
  * GEDCOM dates, as far as this tree uses them: exact days, month-years, bare
  * years, numeric dates as German exports write them (14.03.1989), dates typed by hand (Feb 23, 1946; April 21, 1941;
  * Nov. 1, 1977; 25 Mei 1865), the qualifiers ABT, EST, CAL, BEF, AFT, INT and the ranges BET … AND …, FROM … TO …,
- * 1883-1886 and 1646 or 1656. Each parses to a layout year and a display string in the interface language.
+ * 1883-1886 and 1646 or 1656. Years BC (0367 BC, 44 B.C.) are kept as negative numbers. Each parses to a layout year and a display string in the interface language.
  */
 
 export type Qualifier =
@@ -102,10 +102,10 @@ function parsePoint(text: string): Point | undefined {
   const parts = text.trim().toUpperCase().replace(/,/g, ' ').split(/\s+/).filter(Boolean);
   if (!parts.length || parts.length > 3) return undefined;
   const yearText = parts.pop() as string;
-  // Dual dating ("1700/01") keeps the first year.
-  const ym = /^(\d{3,4})(?:\/\d{1,2})?$/.exec(yearText);
+  // Dual dating ("1700/01", "1456/1457") keeps the first year.
+  const ym = /^(-?)(\d{3,4})(?:\/\d{1,4})?$/.exec(yearText);
   if (!ym) return undefined;
-  const point: Point = {year: Number(ym[1])};
+  const point: Point = {year: ym[1] ? -Number(ym[2]) : Number(ym[2])};
   if (parts.length === 1) {
     point.month = monthOf(parts[0]);
     if (!point.month) return undefined;
@@ -117,6 +117,19 @@ function parsePoint(text: string): Point | undefined {
     if (!point.day || !point.month) return undefined;
   }
   return point;
+}
+
+/** "0367 BC", "44 B.C." and "591BCE" as -0367, -0044 and -0591, the way parsePoint reads them. */
+function markBC(text: string): string {
+  const marked = text.replace(/(\d+)\s*(?:B\.?\s?C\b\.?(?:\s?E\b\.?)?|BCE\b)/g, (_, year: string) => `-${year.padStart(4, '0')}`);
+  // "683-680 BC" and "BET 0044 AND 0030 BC": the first year of a range is BC if the last one is.
+  return marked.replace(/(?<![-\d])(\d{3,4})(\s*(?:-|–|\sOR\s|\sAND\s|\sTO\s)\s*-\d{4})$/, '-$1$2');
+}
+
+/** A year as people write it. The axis has a year 0, which there never was: it stands for the start of the era. */
+export function yearText(year: number): string {
+  if (year < 0) return t('date.bc', {year: -year});
+  return year === 0 ? t('date.ad', {year: 1}) : String(year);
 }
 
 function sortOf(p: Point): number {
@@ -142,9 +155,10 @@ export function setDateFormat(format: DateFormat, language = globalThis.navigato
 
 export function formatPoint(p: Point): string {
   const month = p.month ? t(`month.${p.month}` as Key) : '';
-  if (p.day && p.month) return t(monthFirst ? 'date.monthFirst' : 'date.day', {day: p.day, month, year: p.year});
-  if (p.month) return t('date.month', {month, year: p.year});
-  return String(p.year);
+  const year = yearText(p.year);
+  if (p.day && p.month) return t(monthFirst ? 'date.monthFirst' : 'date.day', {day: p.day, month, year});
+  if (p.month) return t('date.month', {month, year});
+  return year;
 }
 
 /** GEDCOM's qualifiers, and the words people type for them ("after 1853"). */
@@ -166,7 +180,7 @@ export function parseDate(raw: string | undefined): GDate | undefined {
   // Notes in brackets, "(approx)" or "[1 Oct 1853]", are not part of the date.
   const note = /[([](.*)[)\]]/.exec(raw)?.[1] ?? '';
   const text = raw.trim().replace(/[([].*[)\]]/, '').trim();
-  const up = text.toUpperCase();
+  const up = markBC(text.toUpperCase());
   const make = (qualifier: Qualifier, start: Point, end?: Point): GDate => {
     const year = end ? Math.round((start.year + end.year) / 2) : start.year;
     const sort = end ? (sortOf(start) + sortOf(end)) / 2 : sortOf(start);

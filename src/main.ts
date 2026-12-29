@@ -1,6 +1,6 @@
 /**
- * gedcom-3d — entry point. Reads `?ged=` (same origin only, never a remote
- * URL) and `?root=`, builds the model, and wires scene and UI. Any GEDCOM can
+ * gedcom-3d — entry point. Reads `?ged=` (same origin only, unless the build
+ * allows other sites) and `?root=`, builds the model, and wires scene and UI. Any GEDCOM can
  * also be opened from disk or dropped on the page; the browser reads it
  * locally and it replaces the tree in place.
  */
@@ -10,8 +10,9 @@ import {computeEvidence} from './evidence';
 import {Context, GNode, GraphData, buildGraph, lineageNodeIds} from './graph';
 import {t, translateDocument} from './i18n';
 import {computeLines, deepestPedigree, defaultAnchors} from './lines';
-import {setDateFormat} from './gedcom/date';
+import {setDateFormat, yearText} from './gedcom/date';
 import {decodeGedcom} from './gedcom/decode';
+import {fetchGed} from './gedcom/fetch';
 import {Tree, buildTree} from './model';
 import {STATE_KEY, Settings, loadState, saveState} from './settings';
 import {Soundscape} from './sound';
@@ -84,16 +85,13 @@ function initialGed(params: URLSearchParams): string | undefined {
 }
 
 async function fromUrl(gedPath: string, params: URLSearchParams): Promise<Source> {
-  const gedUrl = new URL(gedPath, location.href);
-  if (gedUrl.origin !== location.origin) throw new Error(t('app.sameOrigin'));
-  const res = await fetch(gedUrl, {cache: 'no-store'});
-  if (!res.ok) throw new Error(`${gedUrl.pathname}: HTTP ${res.status}`);
-  const {text, warning} = decodeGedcom(await res.arrayBuffer());
+  const {url: gedUrl, outside, bytes} = await fetchGed(gedPath);
+  const {text, warning} = decodeGedcom(bytes);
   if (warning) toast(warning);
   return {
-    tree: buildTree(text, gedUrl.href),
+    tree: buildTree(text, outside ? null : gedUrl.href), // no media from other sites
     name: decodeURIComponent(gedUrl.pathname.split('/').pop() ?? gedPath),
-    key: `url:${gedUrl.pathname}`,
+    key: `url:${outside ? gedUrl.href : gedUrl.pathname}`,
     fromUrl: true,
     root: params.get('root') ?? undefined,
   };
@@ -277,7 +275,7 @@ function createApp(src: Source): App {
 
   /** The browser title: what is selected, the highlighted year, then the file. */
   function updateTitle() {
-    const year = s.cursor && s.timeMode === 'year' ? String(s.cursorYear) : null;
+    const year = s.cursor && s.timeMode === 'year' ? yearText(s.cursorYear) : null;
     document.title = [chosen, year, source.name.replace(/\.ged$/i, '')].filter(Boolean).join(' · ');
   }
 
@@ -426,10 +424,15 @@ function createApp(src: Source): App {
   const cursorBox = $<HTMLInputElement>('#cursor');
   function updateTimebar() {
     const years = data.nodes.map((n) => n.year).filter((y): y is number => y !== undefined);
-    slider.min = String(Math.floor(Math.min(...years) / 10) * 10);
-    slider.max = String(Math.ceil(Math.max(...years) / 10) * 10);
+    if (years.length) {
+      const from = Math.floor(Math.min(...years) / 10) * 10;
+      const to = Math.ceil(Math.max(...years) / 10) * 10;
+      slider.min = String(from);
+      slider.max = String(to);
+      s.cursorYear = Math.min(to, Math.max(from, s.cursorYear)); // the year last looked at may be from another tree
+    }
     slider.value = String(s.cursorYear);
-    yearOut.textContent = String(s.cursorYear);
+    yearOut.textContent = yearText(s.cursorYear);
     cursorBox.checked = s.cursor;
     $('#timebar').classList.toggle('disabled', s.timeMode !== 'year');
     updateTitle();
@@ -437,7 +440,7 @@ function createApp(src: Source): App {
   }
   slider.addEventListener('input', () => {
     s.cursorYear = Number(slider.value);
-    yearOut.textContent = slider.value;
+    yearOut.textContent = yearText(s.cursorYear);
     updateTitle();
     view.travelTo(s.cursorYear);
     if (s.cursor) view.setCursor();

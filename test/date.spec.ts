@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {afterEach, describe, expect, it} from 'vitest';
-import {Qualifier, parseDate, putsMonthFirst, setDateFormat} from '../src/gedcom/date';
+import {Qualifier, parseDate, putsMonthFirst, setDateFormat, yearText} from '../src/gedcom/date';
 import {setLang} from '../src/i18n';
 import {DEMO} from './fixture';
 
@@ -54,6 +54,7 @@ describe('parseDate', () => {
     ['FROM JUL 1916', 1916, 'from', 'ab Juli 1916', 'from July 1916'],
     ['FROM 1951 TO 1953', 1952, 'fromto', 'von 1951 bis 1953', 'from 1951 to 1953'],
     ['1700/01', 1700, 'exact', '1700', '1700'],
+    ['28 Jan 1456/1457', 1456, 'exact', '28. Januar 1456', '28 January 1456'],
     ['14.03.1989', 1989, 'exact', '14. März 1989', '14 March 1989'],
     ['03.1961', 1961, 'exact', 'März 1961', 'March 1961'],
     ['Feb 23, 1946', 1946, 'exact', '23. Februar 1946', '23 February 1946'],
@@ -82,6 +83,13 @@ describe('parseDate', () => {
     ['13 Mar 1885 (or 13 Aug 1887?)', 1885, 'abt', 'um 13. März 1885', 'about 13 March 1885'],
     ['1883-1886', 1885, 'bet', 'zwischen 1883 und 1886', 'between 1883 and 1886'],
     ['1646 or 1656', 1651, 'bet', 'zwischen 1646 und 1656', 'between 1646 and 1656'],
+    ['0367 BC', -367, 'exact', '367 v. Chr.', '367 BC'],
+    ['44 B.C.', -44, 'exact', '44 v. Chr.', '44 BC'],
+    ['ABT 591BCE', -591, 'abt', 'um 591 v. Chr.', 'about 591 BC'],
+    ['15 MAR 44 BC', -44, 'exact', '15. März 44 v. Chr.', '15 March 44 BC'],
+    ['BET 367 BC AND 360 BC', -363, 'bet', 'zwischen 367 v. Chr. und 360 v. Chr.', 'between 367 BC and 360 BC'],
+    ['0683-0680 BC', -681, 'bet', 'zwischen 683 v. Chr. und 680 v. Chr.', 'between 683 BC and 680 BC'],
+    ['FROM 27 BC TO 0014', -6, 'fromto', 'von 27 v. Chr. bis 14', 'from 27 BC to 14'],
   ])('%s', (raw, year, qualifier, de, en) => {
     setLang('de');
     const d = parseDate(raw);
@@ -109,6 +117,14 @@ describe('parseDate', () => {
   it('reads the day, month and year of hand-typed dates', () => {
     expect(parseDate('Feb 23, 1946')?.start).toEqual({year: 1946, month: 2, day: 23});
     expect(parseDate('23 FEB 1946')?.sort).toBe(parseDate('Feb 23, 1946')?.sort);
+  });
+
+  it('puts years BC in order, and names the start of the era on the axis', () => {
+    const [born, later, after] = ['0367 BC', 'NOV 0367 BC', '0283 BC'].map((raw) => parseDate(raw)?.sort as number);
+    expect(born).toBeLessThan(later);
+    expect(later).toBeLessThan(after);
+    setLang('en');
+    expect([-100, 0, 100].map(yearText)).toEqual(['100 BC', '1 AD', '100']);
   });
 
   it('reads every DATE in the demo', () => {

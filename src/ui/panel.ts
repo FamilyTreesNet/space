@@ -7,6 +7,7 @@
 
 import {EVIDENCE_COLORS, QUAY_COLORS, evidenceLabel} from '../colors';
 import {Context, GNode, eventLabel, placeKey} from '../graph';
+import {yearText} from '../gedcom/date';
 import {t} from '../i18n';
 import {GEvent, Person, childrenOf, parentsOf, partnersOf, siblingsOf, spousesOf} from '../model';
 
@@ -96,7 +97,7 @@ export class Panel {
     if (!p) return '';
     const tm = this.ctx.times.persons.get(id);
     const b = p.events.find((e) => (e.tag === 'BIRT' || e.tag === 'CHR') && e.date)?.date?.year;
-    const years = b ? ` <span class="muted">${b}</span>` : tm?.year ? ` <span class="muted">≈${tm.year}</span>` : '';
+    const years = b !== undefined ? ` <span class="muted">${yearText(b)}</span>` : tm?.year !== undefined ? ` <span class="muted">≈${yearText(tm.year)}</span>` : '';
     return `<button class="chip" data-person="${esc(id)}">${esc(p.name)}${years}${extra}</button>`;
   }
 
@@ -176,7 +177,7 @@ export class Panel {
     const marriages = (spouse: string) => {
       const fam = p.fams.map((f) => tree.families.get(f)).find((f) => f && spousesOf(f).includes(spouse));
       const y = fam?.events.find((e) => e.tag === 'MARR' && e.date)?.date?.year;
-      return y ? ` <span class="muted">⚭ ${y}</span>` : '';
+      return y !== undefined ? ` <span class="muted">⚭ ${yearText(y)}</span>` : '';
     };
 
     const flags: string[] = [];
@@ -184,7 +185,7 @@ export class Panel {
       flags.push(`<div class="flag">${esc(t('panel.undated'))}</div>`);
     } else if (tm?.source && tm.source !== 'date') {
       const from = t(tm.source === 'event' ? 'panel.fromEvents' : 'panel.fromRelatives');
-      flags.push(`<div class="flag">${esc(t('panel.estimated', {from, year: tm.year ?? '?'}))}</div>`);
+      flags.push(`<div class="flag">${esc(t('panel.estimated', {from, year: tm.year === undefined ? '?' : yearText(tm.year)}))}</div>`);
     }
 
     let html = `

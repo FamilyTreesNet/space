@@ -51,8 +51,9 @@ leaves the machine it is looked at on:
   Nothing is uploaded, and it is held in memory only.
 - **Same origin only.** `?ged=<path>` is fetched only from the server that
   serves the page. A URL on another host is refused, and so no proxy ever sees
-  the file.
-- **No outside media.** Media are shown only from that same server. A tree's
+  the file. A build can allow other sites, for trees that are public there; see
+  [below](#trees-on-other-sites).
+- **No outside media.** Media are shown only from the server of the page. A tree's
   links to images on a genealogy portal, or to `C:\…` on somebody's disk, are
   never requested.
 - **Nothing remote in the bundle.** There are no CDNs, webfonts or analytics.
@@ -78,7 +79,7 @@ index.html?ged=/data/tree.ged&root=I42&lang=en
 
 | Parameter | Meaning |
 |---|---|
-| `ged` | A GEDCOM on the same server. Without it the page offers to open a file. |
+| `ged` | A GEDCOM on the same server, or on [another site](#trees-on-other-sites) if the build allows it. Without it the page offers to open a file. |
 | `root` | The xref of the person to centre on. Without it: whoever has the deepest pedigree; among siblings, the one with a family of their own in the file, then the youngest. |
 | `person` | The xref of a person to select on start: their details open and the view flies to them. |
 | `lang` | `de` or `en`. |
@@ -105,6 +106,22 @@ path of the file picked and the xref of who to open it on:
 VITE_TABS_MODULE=/tree/js/tabs.js npm run build
 ```
 
+### Trees on other sites
+
+`?ged=` refuses the address of another site unless the build allows it:
+
+```sh
+VITE_OTHER_SITES=true npm run build
+# → index.html?ged=https://raw.githubusercontent.com/someone/trees/main/family.ged
+```
+
+The browser reads the file straight from that site, with no proxy in between, so
+the site has to let other pages read it (`Access-Control-Allow-Origin`). GitHub's
+raw files do. The site sees which site asks and the visitor's IP address, but gets
+no cookies and no page address. The tree's media are not shown. `fillFiles` is then
+given `otherSites: true`, and may call `load` with the full address of such a file;
+`open()` gives it back as `ged`.
+
 Keyboard: `/` search, `O` open a file, `F` overview, `↑` `↓` through time,
 `Esc` clear the selection.
 
@@ -116,8 +133,9 @@ The viewer reads GEDCOM 5.5.1 leniently:
   and ANSEL as Windows-1252 with a warning. Browsers have no ANSEL decoder.
 - **Line ends**: CRLF, LF, and the bare CR of old Mac exports.
 - **Dates**: exact days, month-years and years; `ABT`, `EST`, `CAL`, `BEF`,
-  `AFT`, `BET … AND …`, `FROM … TO …`; dual years (`1700/01`); and numeric
-  dates (`14.03.1989`) as some German programs write them.
+  `AFT`, `BET … AND …`, `FROM … TO …`; dual years (`1700/01`); years BC
+  (`0367 BC`, `44 B.C.`); and numeric dates (`14.03.1989`) as some German
+  programs write them.
 - **Records**: `INDI`, `FAM`, `SOUR` and `OBJE`. The events it reads are birth,
   baptism, religion, occupation, residence, emigration, generic events,
   marriage, divorce, death and burial.

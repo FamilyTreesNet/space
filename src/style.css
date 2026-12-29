@@ -174,7 +174,7 @@ button.primary:hover { filter: brightness(1.08); }
 #timebar.disabled #year, #timebar.disabled .cursor { opacity: 0.35; pointer-events: none; }
 #timebar .cursor { white-space: nowrap; display: flex; gap: 6px; align-items: center; color: var(--muted); }
 #year { flex: 1; accent-color: var(--accent); }
-#year-out { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 16px; color: var(--accent); width: 44px; text-align: right; }
+#year-out { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 16px; color: var(--accent); min-width: 44px; white-space: nowrap; text-align: right; }
 #help-toggle { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--line); background: rgba(255,255,255,0.04); }
 #timebar .round {
   flex: none; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid var(--line);

@@ -10,6 +10,7 @@ import {OutputPass} from 'three/examples/jsm/postprocessing/OutputPass.js';
 import {UnrealBloomPass} from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import {CSS2DObject, CSS2DRenderer} from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import {nodeColor} from '../colors';
+import {yearText} from '../gedcom/date';
 import {Key, t as tr} from '../i18n';
 import {Context, GLink, GNode, GraphData, lineageNodeIds} from '../graph';
 import {Settings} from '../settings';
@@ -449,7 +450,8 @@ export class View {
       const p = this.ctx.tree.persons.get(n.ref);
       const b = p?.events.find((e) => (e.tag === 'BIRT' || e.tag === 'CHR') && e.date)?.date?.year;
       const d = p?.events.find((e) => (e.tag === 'DEAT' || e.tag === 'BURI') && e.date)?.date?.year;
-      const life = b && d ? tr('tip.years', {a: b, b: d}) : b || d ? `${b ?? '?'}–${d ?? ''}` : t?.year !== undefined ? tr('tip.estimated', {year: t.year}) : tr('tip.undated');
+      const [from, to] = [b, d].map((year) => (year === undefined ? '' : yearText(year)));
+      const life = from && to ? tr('tip.years', {a: from, b: to}) : from || to ? `${from || '?'}–${to}` : t?.year !== undefined ? tr('tip.estimated', {year: yearText(t.year)}) : tr('tip.undated');
       return `<b>${esc(n.label)}</b>${life ? `<br><span>${esc(life)}</span>` : ''}`;
     }
     const kind = tr(`kind.${n.kind}` as Key);

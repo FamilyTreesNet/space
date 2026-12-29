@@ -3,6 +3,7 @@
  * names, other names, years and the xref.
  */
 
+import {yearText} from '../gedcom/date';
 import {t} from '../i18n';
 import {Tree} from '../model';
 
@@ -19,7 +20,7 @@ export function searchPersons(tree: Tree, query: string, limit = 12): string[] {
   if (!tokens.length) return [];
   const hits: [number, string][] = [];
   for (const p of tree.persons.values()) {
-    const years = p.events.map((e) => e.date?.year).filter(Boolean).join(' ');
+    const years = p.events.map((e) => (e.date ? yearText(e.date.year) : '')).join(' ');
     const hay = fold(`${p.name} ${p.otherNames.join(' ')} ${years} ${p.id}`);
     if (tokens.every((t) => hay.includes(t))) {
       const score = fold(p.name).startsWith(tokens[0]) ? 0 : 1;
@@ -37,9 +38,9 @@ export function hint(tree: Tree, id: string): string {
   const p = tree.persons.get(id);
   if (!p) return '';
   const year = (tags: string[]) => {
-    const d = p.events.find((e) => tags.includes(e.tag) && e.date?.year)?.date;
+    const d = p.events.find((e) => tags.includes(e.tag) && e.date)?.date;
     const mark = d && ({abt: '~', est: '~', cal: '~', bef: 'before ', aft: 'after '} as Record<string, string>)[d.qualifier];
-    return d ? `${mark ?? ''}${d.year}` : '';
+    return d ? `${mark ?? ''}${yearText(d.year)}` : '';
   };
   const b = year(['BIRT', 'CHR']);
   const d = year(['DEAT', 'BURI']);

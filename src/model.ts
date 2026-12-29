@@ -75,7 +75,7 @@ export interface Source {
 
 export interface Media {
   id: string;
-  /** URL resolved against the GEDCOM's own URL; empty unless on the same server. */
+  /** URL resolved against the GEDCOM's own URL; empty unless on the same server as the page. */
   url: string;
   title?: string;
   form?: string;
@@ -103,7 +103,7 @@ function citations(node: GedNode): Citation[] {
   });
 }
 
-function mediaRefs(node: GedNode, tree: Tree, baseUrl: string, ownerId: string): string[] {
+function mediaRefs(node: GedNode, tree: Tree, baseUrl: string | null, ownerId: string): string[] {
   return all(node, 'OBJE').map((o, i) => {
     if (isPointer(o.value)) return stripAt(o.value);
     // Inline OBJE: register it under a synthetic id.
@@ -117,8 +117,10 @@ function mediaRefs(node: GedNode, tree: Tree, baseUrl: string, ownerId: string):
  * A media file's URL, only if it is served by the same server as the GEDCOM.
  * A foreign tree may link images on a portal or a `C:\` path; requesting the
  * one would tell a third party what is being looked at, the other cannot load.
+ * A GEDCOM from another site has no base, so none of its media are requested.
  */
-function localUrl(path: string, baseUrl: string): string {
+function localUrl(path: string, baseUrl: string | null): string {
+  if (!baseUrl) return '';
   try {
     const url = new URL(path, baseUrl);
     return url.origin === new URL(baseUrl).origin ? url.href : '';
@@ -127,7 +129,7 @@ function localUrl(path: string, baseUrl: string): string {
   }
 }
 
-function mediaRecord(id: string, node: GedNode, baseUrl: string): Media {
+function mediaRecord(id: string, node: GedNode, baseUrl: string | null): Media {
   const file = first(node, 'FILE');
   const n = first(node, 'NOTE');
   return {
@@ -139,7 +141,7 @@ function mediaRecord(id: string, node: GedNode, baseUrl: string): Media {
   };
 }
 
-function events(rec: GedNode, ownerIsFam: boolean, tree: Tree, baseUrl: string): GEvent[] {
+function events(rec: GedNode, ownerIsFam: boolean, tree: Tree, baseUrl: string | null): GEvent[] {
   const out: GEvent[] = [];
   const counts: Record<string, number> = {};
   for (const node of rec.children) {
@@ -148,7 +150,13 @@ function events(rec: GedNode, ownerIsFam: boolean, tree: Tree, baseUrl: string):
     const n = counts[tag] ?? 0;
     counts[tag] = n + 1;
     const id = `${rec.xref}:${tag}:${n}`;
-    const dateRaw = val(node, 'DATE');
+    let dateRaw = val(node, 'DATE');
+    let place = val(node, 'PLAC');
+    // Some files keep the "B.C." of a date where its place goes.
+    if (place && dateRaw && /^\s*B\.?\s?C\.?(\s?E\.?)?\s*$/i.test(place) && /\d\s*$/.test(dateRaw)) {
+      dateRaw = `${dateRaw.trim()} BC`;
+      place = undefined;
+    }
     const note = first(node, 'NOTE');
     out.push({
       id,
@@ -159,7 +167,7 @@ function events(rec: GedNode, ownerIsFam: boolean, tree: Tree, baseUrl: string):
       type: val(node, 'TYPE'),
       dateRaw,
       date: parseDate(dateRaw),
-      place: val(node, 'PLAC'),
+      place,
       cause: val(node, 'CAUS'),
       note: note ? text(note) : undefined,
       citations: citations(node),
@@ -173,7 +181,8 @@ function notes(rec: GedNode): string[] {
   return all(rec, 'NOTE').map(text);
 }
 
-export function buildTree(gedcom: string, baseUrl: string): Tree {
+/** baseUrl: the GEDCOM's own address, which its media are found from, or null to leave them out. */
+export function buildTree(gedcom: string, baseUrl: string | null): Tree {
   const records = parseGedcom(gedcom);
   const tree: Tree = {persons: new Map(), families: new Map(), sources: new Map(), media: new Map()};
 
