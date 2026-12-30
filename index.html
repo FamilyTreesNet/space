@@ -20,8 +20,12 @@
   </div>
   <div id="drop"><div data-i18n="app.drop"></div></div>
 
+  <div id="menu" hidden></div>
   <div id="top">
-    <div class="brand"><span data-i18n="app.title"></span> <em data-i18n="app.subtitle"></em> <small id="source"></small></div>
+    <button id="brand" class="brand" type="button" aria-expanded="false" aria-controls="menu" data-i18n-title="menu.title">
+      <span data-i18n="app.title"></span> <em data-i18n="app.subtitle"></em> <small id="source"></small>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h7"/></svg>
+    </button>
     <div id="files" hidden></div>
     <div class="search">
       <input id="search" type="search" data-i18n-placeholder="app.search" autocomplete="off" spellcheck="false">

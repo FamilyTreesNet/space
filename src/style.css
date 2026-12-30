@@ -72,7 +72,9 @@ button.primary:hover { filter: brightness(1.08); }
 #fly .icon-stop, #fly[aria-pressed="true"] .icon-fly { display: none; }
 #fly[aria-pressed="true"] .icon-stop { display: block; }
 #settings-toggle svg { width: 20px; height: 20px; fill: var(--text); }
-.brand { font-weight: 700; letter-spacing: 0.02em; font-size: 15px; text-shadow: 0 1px 8px #000; white-space: nowrap; }
+.brand { padding: 4px 0; background: none; border: 0; text-align: left; font-weight: 700; letter-spacing: 0.02em; font-size: 15px; text-shadow: 0 1px 8px #000; white-space: nowrap; }
+.brand:hover { color: var(--accent); }
+.brand svg { display: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 .brand em { color: var(--accent); font-weight: 600; font-style: normal; }
 .brand small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 4px; }
 .brand small:not(:empty)::before { content: '· '; }
@@ -89,15 +91,41 @@ button.primary:hover { filter: brightness(1.08); }
 #results { max-height: min(420px, 60vh); overflow: auto; }
 #results li { padding: 7px 12px; border-radius: 8px; cursor: pointer; }
 #results li .hint { display: block; color: var(--muted); font-size: 12px; }
-#tabs, #files {
+#tabs, #files, #menu {
   --tabs-back: var(--glass); --tabs-line: var(--line); --tabs-text: var(--text); --tabs-hover: var(--chip-hover); --tabs-on: var(--accent);
-  flex: none; backdrop-filter: blur(8px);
 }
-#tabs[hidden], #files[hidden] { display: none; }
+#tabs, #files { flex: none; backdrop-filter: blur(8px); }
+#tabs[hidden], #files[hidden], #menu[hidden] { display: none; }
 @media (max-width: 1100px) { .brand small, .brand em { display: none; } }
 /* With the site's files beside the search field there is less room. */
 @media (max-width: 1000px) { .has-files #tabs .label { display: none; } }
 #results li.active, #results li:hover { background: var(--chip-hover); }
+
+/* --- menu under the top bar (src/ui/menu.ts, or the site's own) ------------- */
+/* While it's open everything below the bar moves down by --menu-space, keeping its size, and the page scrolls. The
+   transform makes the body, rather than the window, what the fixed parts of the page go by. */
+html.menu-open { overflow: hidden auto; scrollbar-width: none; }
+.menu-open body { height: 100vh; margin-top: var(--menu-space); overflow: visible; transform: translate(0); }
+.menu-open #top { position: absolute; top: calc(14px - var(--menu-space)); }
+#menu {
+  --menu-back: #0b1121; --menu-soft: var(--muted); --menu-link: var(--accent); --menu-room: calc(62vh - 84px);
+  position: absolute; left: 0; right: 0; top: calc(var(--menu-top) - var(--menu-space)); z-index: 13; border-top: 1px solid var(--line);
+}
+.own-menu { background: #0b1121; border-bottom: 1px solid var(--line); font-size: 14px; }
+.own-menu[hidden] { display: none; }
+.own-menu .row { display: flex; align-items: center; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.own-menu .titles { display: flex; flex: 1; gap: 24px; overflow-x: auto; scrollbar-width: none; }
+.own-menu .titles button { flex: none; padding: 11px 0; font-size: 15px; color: var(--muted); background: none; border: 0; border-bottom: 3px solid transparent; }
+.own-menu .titles button:hover, .own-menu .titles button[aria-selected="true"] { color: var(--text); }
+.own-menu .titles button[aria-selected="true"] { border-color: var(--accent); }
+.own-menu .close { width: 32px; height: 32px; padding: 0; font-size: 22px; line-height: 1; color: var(--muted); background: none; border: 0; }
+.own-menu .close:hover { color: var(--text); }
+.own-menu .text { max-height: var(--menu-room); padding: 16px 16px 18px; overflow: auto; }
+.own-menu .text > * { max-width: 860px; margin: 0 0 8px; }
+.own-menu h2 { font-size: 19px; }
+.own-menu a { color: var(--accent); }
+.own-menu .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; max-width: none; }
+.own-menu .wall img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 
 /* --- detail panel ----------------------------------------------------------- */
 #panel {
@@ -258,7 +286,8 @@ body.panel-open .lil-gui.lil-root.autoPlace { right: 392px; }
   #tabs .label { display: none; }
   /* The tabs move to a row of their own, and the name makes way. */
   .has-files { flex-wrap: wrap; }
-  .has-files .brand { display: none; }
+  .has-files .brand > :not(svg) { display: none; }
+  .has-files .brand svg { display: block; }
   .has-files #tabs { order: 1; margin-right: auto; }
   .has-files .search { flex: 1 1 0; }
   .has-files #results { left: auto; right: 0; width: min(340px, calc(100vw - 32px)); }

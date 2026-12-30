@@ -23,7 +23,8 @@ import {clearLegend, renderLegend} from './ui/legend';
 import {Panel} from './ui/panel';
 import {installOpen, toast} from './ui/open';
 import {installSearch} from './ui/search';
-import {installSite, type Picked, type Shown} from './ui/tabs';
+import {installSite, siteMenu, type Picked, type Shown, type SiteMenu} from './ui/tabs';
+import {factsOf, ownMenu, type Facts} from './ui/menu';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -99,7 +100,7 @@ async function fromUrl(gedPath: string, params: URLSearchParams): Promise<Source
 
 /** The file and person on screen, for the site's tabs and files. A file opened from disk has no address. */
 const shown: Shown = {ged: null, person: null, name: null};
-const siteParts: {refresh(): void}[] = [];
+const siteParts: {refresh(): void; showPhotos?(on: boolean): void}[] = [];
 function showing(ged: string | null, person: string | null, name = shown.name) {
   Object.assign(shown, {ged, person, name});
   for (const part of siteParts) part.refresh();
@@ -131,6 +132,8 @@ async function fromFile(file: File): Promise<Source | undefined> {
 
 interface App {
   replace(src: Source): void;
+  selectPerson(id: string): void;
+  facts(): Facts;
 }
 
 function createApp(src: Source): App {
@@ -505,6 +508,8 @@ function createApp(src: Source): App {
   }
 
   return {
+    selectPerson,
+    facts: () => factsOf(source.name, tree),
     replace(next: Source) {
       select(null, false);
       tree = next.tree;
@@ -525,17 +530,53 @@ function createApp(src: Source): App {
   };
 }
 
+/** The menu under the top bar: the site's (VITE_TABS_MODULE), or this viewer's own. It's fetched when first opened. */
+function installMenu(box: HTMLElement, app: () => App | undefined) {
+  const brand = $<HTMLButtonElement>('#brand');
+  const top = $('#top');
+  let menu: Promise<SiteMenu> | undefined;
+  // Everything below the menu keeps its size and moves down, and the page scrolls (style.css).
+  const makeRoom = () => {
+    const bar = top.offsetHeight + 26;
+    document.documentElement.style.setProperty('--menu-top', `${bar}px`);
+    document.documentElement.style.setProperty('--menu-space', `${bar + box.offsetHeight}px`);
+  };
+  new ResizeObserver(makeRoom).observe(box);
+  new ResizeObserver(makeRoom).observe(top);
+  const changed = (section: string | null, hadFocus = false) => {
+    document.documentElement.classList.toggle('menu-open', !!section);
+    box.hidden = !section;
+    brand.setAttribute('aria-expanded', String(!!section));
+    for (const part of siteParts) part.showPhotos?.(section === 'gallery');
+    if (hadFocus) brand.focus({preventScroll: true});
+    makeRoom();
+  };
+  const choose = (person: string) => {
+    app()?.selectPerson(person);
+    scrollTo({top: document.documentElement.scrollHeight, behavior: 'smooth'});
+  };
+  const load = async () => {
+    const made = (await siteMenu(box, {open: () => shown, choose, onChange: changed})) ?? ownMenu(box, () => app()?.facts() ?? null, changed);
+    siteParts.push(made);
+    return made;
+  };
+  const toggle = async (section?: string) => (await (menu ??= load())).toggle(section);
+  brand.addEventListener('click', () => toggle());
+  return {photos: () => void toggle('gallery')};
+}
+
 async function main() {
   translateDocument();
+  let app: App | undefined;
+  const {photos} = installMenu($('#menu'), () => app);
   installSite({tabs: $('#tabs'), files: $('#files')}, () => shown, openPicked, (part, name) => {
     siteParts.push(part);
     part.refresh();
     if (name !== 'files') return;
     $('#source').hidden = true; // the dropdown names the file
     $('#top').classList.add('has-files');
-  });
+  }, photos);
   const loading = $('#loading');
-  let app: App | undefined;
   const show = (src: Source) => {
     if (app) app.replace(src);
     else app = createApp(src);

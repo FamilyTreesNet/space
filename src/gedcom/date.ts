@@ -181,10 +181,12 @@ export function parseDate(raw: string | undefined): GDate | undefined {
   const note = /[([](.*)[)\]]/.exec(raw)?.[1] ?? '';
   const text = raw.trim().replace(/[([].*[)\]]/, '').trim();
   const up = markBC(text.toUpperCase());
+  // "INT 860 B.C. (860 BC or before)": the latest it can be.
+  const orBefore = /\bOR (?:BEFORE|EARLIER)\b/i.test(note);
   const make = (qualifier: Qualifier, start: Point, end?: Point): GDate => {
     const year = end ? Math.round((start.year + end.year) / 2) : start.year;
     const sort = end ? (sortOf(start) + sortOf(end)) / 2 : sortOf(start);
-    return {raw, qualifier, start, end, year, sort, get display() { return display(qualifier, start, end); }};
+    return {raw, qualifier, start, end, year, sort, get display() { return orBefore ? t('date.orBefore', {d: formatPoint(start)}) : display(qualifier, start, end); }};
   };
 
   let m = /^BET\s+(.+?)\s+AND\s+(.+)$/.exec(up);
@@ -204,7 +206,7 @@ export function parseDate(raw: string | undefined): GDate | undefined {
   if (m) {
     const p = parsePoint(m[2]);
     if (!p) return undefined;
-    return make(QUALIFIERS[m[1]], p);
+    return make(orBefore ? 'bef' : QUALIFIERS[m[1]], p);
   }
   const p = parsePoint(up);
   // A note such as "1900 (approx)" or "April 1995 (?)" makes the date approximate.

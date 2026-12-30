@@ -100,7 +100,13 @@ The page loads it while it runs, and without the setting there are no tabs and n
 requested. The module may also export `fillFiles(box, {open, load})`, for a
 dropdown of the site's family files beside the search field. It resolves to null
 when there are none to offer, and otherwise calls `load({ged, person})` with the
-path of the file picked and the xref of who to open it on:
+path of the file picked and the xref of who to open it on.
+
+Clicking the name at the top left opens a menu above the view. By default it says
+what the viewer is, what's in the file on screen, its photos and the controls. The
+module may export `fillMenu(box, options)` to show the site's own menu in its
+place (`src/ui/tabs.ts` lists the options). If that can't be loaded, the viewer's
+own shows:
 
 ```sh
 VITE_TABS_MODULE=/tree/js/tabs.js npm run build

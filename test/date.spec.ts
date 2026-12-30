@@ -48,6 +48,7 @@ describe('parseDate', () => {
     ['ABT 1750', 1750, 'abt', 'um 1750', 'about 1750'],
     ['EST 1700', 1700, 'est', 'geschätzt 1700', 'estimated 1700'],
     ['BEF 1800', 1800, 'bef', 'vor 1800', 'before 1800'],
+    ['INT 860 B.C. (860 BC or before)', -860, 'bef', '860 v. Chr. oder früher', '860 BC or before'],
     ['BEF 12 FEB 1800', 1800, 'bef', 'vor 12. Februar 1800', 'before 12 February 1800'],
     ['AFT 1650', 1650, 'aft', 'nach 1650', 'after 1650'],
     ['BET 1740 AND 1746', 1743, 'bet', 'zwischen 1740 und 1746', 'between 1740 and 1746'],
