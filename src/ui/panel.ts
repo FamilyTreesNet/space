@@ -22,6 +22,11 @@ export interface PanelActions {
 const esc = (x: string) =>
   x.replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c] as string);
 
+/** A note, with its web addresses as links. */
+const linked = (x: string) =>
+  esc(x).replace(/https?:\/\/[^\s<>]+?(?=[.,;:)]*(?:\s|$|&(?:lt|gt|quot|#39);))/g, (url) =>
+    `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+
 export function placeText(place: string): string {
   return place.split(',').map((p) => p.trim()).filter(Boolean).join(', ');
 }
@@ -139,7 +144,7 @@ export class Panel {
       <div class="ev-head">${this.dot(ev)}<b>${esc(this.eventTitle(ev))}</b>${when ? ` <span>${esc(when)}</span>` : ''}</div>
       ${where ? `<div class="muted">${esc(where)}</div>` : ''}
       ${ev.cause ? `<div class="muted">${esc(t('panel.cause', {cause: ev.cause}))}</div>` : ''}
-      ${ev.note ? `<div class="note">${esc(ev.note)}</div>` : ''}
+      ${ev.note ? `<div class="note">${linked(ev.note)}</div>` : ''}
       ${cites ? `<ul class="cites">${cites}</ul>` : `<div class="muted small">${t('panel.noSource')}</div>`}
       ${media ? `<div class="gallery">${media}</div>` : ''}
     </div>`;
@@ -214,7 +219,7 @@ export class Panel {
           ${events.map((e) => this.eventRow(e, e.id === focusEvent)).join('') || `<div class="muted">${t('panel.none')}</div>`}
         </section>
         ${this.chips(t('panel.siblings'), siblingsOf(tree, id))}
-        ${p.notes.length ? `<section><h3>${t('panel.notes')}</h3>${p.notes.map((x) => `<div class="note">${esc(x)}</div>`).join('')}</section>` : ''}
+        ${p.notes.length ? `<section><h3>${t('panel.notes')}</h3>${p.notes.map((x) => `<div class="note">${linked(x)}</div>`).join('')}</section>` : ''}
         ${media ? `<section><h3>${t('panel.media')}</h3><div class="gallery">${media}</div></section>` : ''}
         <section class="research">
           <h3>${t('panel.research')}</h3>
@@ -244,7 +249,7 @@ export class Panel {
       ${this.chips(t('panel.partners'), spousesOf(fam))}
       ${this.chips(t('panel.children'), fam.children)}
       <section><h3>${t('panel.events')}</h3>${this.sortedEvents(fam.events).map((e) => this.eventRow(e, e.id === focusEvent)).join('') || `<div class="muted">${t('panel.none')}</div>`}</section>
-      ${fam.notes.length ? `<section><h3>${t('panel.notes')}</h3>${fam.notes.map((x) => `<div class="note">${esc(x)}</div>`).join('')}</section>` : ''}
+      ${fam.notes.length ? `<section><h3>${t('panel.notes')}</h3>${fam.notes.map((x) => `<div class="note">${linked(x)}</div>`).join('')}</section>` : ''}
       <div class="muted mono">${esc(famId)}</div>`;
   }
 
@@ -294,7 +299,7 @@ export class Panel {
       <h2>${esc(src.title)}</h2>
       ${src.author ? `<div class="muted">${esc(src.author)}</div>` : ''}
       <div class="muted">${t('panel.citations', {n: rows.length})}</div>
-      ${this.expanded && src.note ? `<div class="note">${esc(src.note)}</div>` : ''}
+      ${this.expanded && src.note ? `<div class="note">${linked(src.note)}</div>` : ''}
       <ul class="list">${shown
         .map((r) => `<li>${this.chip(r.who)} <span class="muted">${esc(this.eventTitle(r.ev))}${r.ev.date ? ' ' + esc(r.ev.date.display) : ''}${r.quay !== undefined ? ` · QUAY ${r.quay}` : ''}</span>${this.expanded && r.page ? `<div class="page">${esc(r.page)}</div>` : ''}</li>`)
         .join('')}</ul>
