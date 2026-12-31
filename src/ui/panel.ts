@@ -22,10 +22,21 @@ export interface PanelActions {
 const esc = (x: string) =>
   x.replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c] as string);
 
-/** A note, with its web addresses as links. */
+/** How a web address reads in a note: "Wiki" for Wikipedia, "Grok" for Grokipedia, or else the address. */
+const addressText = (url: string) => {
+  const host = /^https?:\/\/([^/?#:]+)/i.exec(url)?.[1] ?? '';
+  if (/(^|\.)wikipedia\.org$/i.test(host)) return 'Wiki';
+  return /(^|\.)grokipedia\.com$/i.test(host) ? 'Grok' : url;
+};
+
+/** A note, with its links: web addresses, and words with an address after them, as [Yamato](https://...). */
 const linked = (x: string) =>
-  esc(x).replace(/https?:\/\/[^\s<>]+?(?=[.,;:)]*(?:\s|$|&(?:lt|gt|quot|#39);))/g, (url) =>
-    `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`);
+  esc(x).replace(
+    /\[([^[\]]+)\]\((https?:\/\/(?:(?!&(?:lt|gt|quot);)[^\s()]|\([^\s()]*\))+)\)|https?:\/\/[^\s<>]+?(?=[.,;:)]*(?:\s|$|&(?:lt|gt|quot|#39);))/gi,
+    (found, words?: string, address?: string) => {
+      const url = address ?? found;
+      return `<a href="${url}" title="${url}" target="_blank" rel="noopener noreferrer">${words ?? addressText(url)}</a>`;
+    });
 
 export function placeText(place: string): string {
   return place.split(',').map((p) => p.trim()).filter(Boolean).join(', ');
